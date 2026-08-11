@@ -1,6 +1,23 @@
 'use server';
 
-import { auth } from '@clerk/nextjs/server';
+import { currentUser } from '@clerk/nextjs/server';
+
+async function verifyTrainerAccess() {
+    const user = await currentUser();
+    if (!user) throw new Error('Unauthorized - you must be signed in');
+
+    const email = user.emailAddresses[0]?.emailAddress || '';
+    const role = (user.publicMetadata?.role as string) || '';
+    const isSuperAdmin = email === 'youssef.adel.shehata1@gmail.com';
+    const allowedRoles = ['trainer', 'company', 'admin'];
+    const normalizedRole = role.toLowerCase();
+
+    if (!isSuperAdmin && !allowedRoles.includes(normalizedRole)) {
+        console.log([RBAC_REJECTED] UserID:  | Role:  | Email: );
+        throw new Error('Unauthorized - insufficient permissions to manage courses');
+    }
+    return { userId: user.id };
+}
 
 import { connectDB } from '@/lib/db';
 import Course, { CourseStatus } from '@/models/Course';
@@ -29,11 +46,7 @@ export async function createCourse(data: {
     allowedRoles?: string[];
 }) {
     try {
-        const { userId } = auth();
-
-        if (!userId) {
-            throw new Error('Unauthorized - only trainers and companies can create courses');
-        }
+        const { userId } = await verifyTrainerAccess();
 
         await connectDB();
 
@@ -118,11 +131,7 @@ export async function addModule(courseId: string, data: {
     order: number;
 }) {
     try {
-        const { userId } = auth();
-
-        if (!userId) {
-            throw new Error('Unauthorized - only trainers and companies can add modules');
-        }
+        const { userId } = await verifyTrainerAccess();
 
         await connectDB();
 
@@ -176,11 +185,7 @@ export async function addModule(courseId: string, data: {
  */
 export async function getTrainerCourses() {
     try {
-        const { userId } = auth();
-
-        if (!userId) {
-            throw new Error('Unauthorized - only trainers and companies can view their courses');
-        }
+        const { userId } = await verifyTrainerAccess();
 
         await connectDB();
 
@@ -215,11 +220,7 @@ export async function getTrainerCourses() {
  */
 export async function getCourseForManagement(courseId: string) {
     try {
-        const { userId } = auth();
-
-        if (!userId) {
-            throw new Error('Unauthorized');
-        }
+        const { userId } = await verifyTrainerAccess();
 
         await connectDB();
 
@@ -285,11 +286,7 @@ export async function getAllCategories() {
  */
 export async function publishCourse(courseId: string, isPublishing: boolean) {
     try {
-        const { userId } = auth();
-
-        if (!userId) {
-            throw new Error('Unauthorized');
-        }
+        const { userId } = await verifyTrainerAccess();
 
         await connectDB();
 
@@ -340,11 +337,7 @@ export async function publishCourse(courseId: string, isPublishing: boolean) {
  */
 export async function deleteModule(courseId: string, moduleIndex: number) {
     try {
-        const { userId } = auth();
-
-        if (!userId) {
-            throw new Error('Unauthorized');
-        }
+        const { userId } = await verifyTrainerAccess();
 
         await connectDB();
 
@@ -390,11 +383,7 @@ export async function deleteModule(courseId: string, moduleIndex: number) {
  */
 export async function deleteVideo(courseId: string, moduleIndex: number, videoIndex: number) {
     try {
-        const { userId } = auth();
-
-        if (!userId) {
-            throw new Error('Unauthorized');
-        }
+        const { userId } = await verifyTrainerAccess();
 
         await connectDB();
 
@@ -449,11 +438,7 @@ export async function updateModule(
     data: { title?: string; description?: string }
 ) {
     try {
-        const { userId } = auth();
-
-        if (!userId) {
-            throw new Error('Unauthorized');
-        }
+        const { userId } = await verifyTrainerAccess();
 
         await connectDB();
 
@@ -510,11 +495,7 @@ export async function updateLiveSessionLinks(
     }
 ) {
     try {
-        const { userId } = auth();
-
-        if (!userId) {
-            throw new Error('Unauthorized');
-        }
+        const { userId } = await verifyTrainerAccess();
 
         await connectDB();
 
@@ -588,11 +569,7 @@ export async function saveYouTubeLesson(data: {
     };
 }) {
     try {
-        const { userId } = auth();
-
-        if (!userId) {
-            throw new Error('Unauthorized - only trainers and companies can add lessons');
-        }
+        const { userId } = await verifyTrainerAccess();
 
         await connectDB();
 

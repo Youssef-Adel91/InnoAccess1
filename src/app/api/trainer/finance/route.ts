@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@clerk/nextjs/server';
+import { currentUser } from '@clerk/nextjs/server';
 
 import { connectDB } from '@/lib/db';
 import LedgerEntry, { LedgerEntryType } from '@/models/LedgerEntry';
@@ -8,17 +8,29 @@ import { Types } from 'mongoose';
 
 export async function GET() {
     try {
-        const { userId } = auth();
-
-        if (!userId) {
+        const user = await currentUser();
+        if (!user) {
             return NextResponse.json(
                 { success: false, error: { message: 'Authentication required', code: 'UNAUTHORIZED' } },
                 { status: 401 }
             );
         }
 
-        
+        const email = user.emailAddresses[0]?.emailAddress || '';
+        const role = (user.publicMetadata?.role as string) || '';
+        const isSuperAdmin = email === 'youssef.adel.shehata1@gmail.com';
+        const allowedRoles = ['trainer', 'company', 'admin'];
+        const normalizedRole = role.toLowerCase();
 
+        if (!isSuperAdmin && !allowedRoles.includes(normalizedRole)) {
+            console.log([RBAC_REJECTED] UserID:  | Role:  | Email: );
+            return NextResponse.json(
+                { success: false, error: { message: 'Trainers only', code: 'FORBIDDEN' } },
+                { status: 403 }
+            );
+        }
+
+        const userId = user.id;
         await connectDB();
 
         const trainerId = userId;
