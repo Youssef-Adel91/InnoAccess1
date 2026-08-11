@@ -13,7 +13,7 @@ async function verifyTrainerAccess() {
     const normalizedRole = role.toLowerCase();
 
     if (!isSuperAdmin && !allowedRoles.includes(normalizedRole)) {
-        console.log([RBAC_REJECTED] UserID:  | Role:  | Email: );
+        console.log(`[RBAC_REJECTED] UserID: ${user.id} | Role: ${role} | Email: ${email}`);
         throw new Error('Unauthorized - insufficient permissions to manage courses');
     }
     return { userId: user.id };

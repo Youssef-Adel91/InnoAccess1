@@ -23,7 +23,7 @@ export async function GET() {
         const normalizedRole = role.toLowerCase();
 
         if (!isSuperAdmin && !allowedRoles.includes(normalizedRole)) {
-            console.log([RBAC_REJECTED] UserID:  | Role:  | Email: );
+            console.log(`[RBAC_REJECTED] UserID: ${user.id} | Role: ${role} | Email: ${email}`);
             return NextResponse.json(
                 { success: false, error: { message: 'Trainers only', code: 'FORBIDDEN' } },
                 { status: 403 }
