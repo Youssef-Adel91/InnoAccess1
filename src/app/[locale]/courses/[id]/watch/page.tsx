@@ -40,6 +40,7 @@ export default function CoursePlayerPage() {
     const courseId = params.id as string;
 
     const [course, setCourse] = useState<Course | null>(null);
+    const [bunnyLibraryId, setBunnyLibraryId] = useState<string>('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [currentVideo, setCurrentVideo] = useState<VideoLesson | null>(null);
@@ -66,6 +67,9 @@ export default function CoursePlayerPage() {
 
             const courseData = result.data?.course;
             setCourse(courseData);
+            if (result.data?.bunnyLibraryId) {
+                setBunnyLibraryId(result.data.bunnyLibraryId);
+            }
 
             // Set first approved video as current
             if (courseData?.modules?.length > 0) {
@@ -138,7 +142,7 @@ export default function CoursePlayerPage() {
                                 ) : (
                                     /* Bunny.net player for uploaded videos */
                                     <iframe
-                                        src={`https://iframe.mediadelivery.net/embed/${process.env.NEXT_PUBLIC_BUNNY_LIBRARY_ID}/${currentVideo.bunnyVideoId}?autoplay=false&preload=true`}
+                                        src={`https://iframe.mediadelivery.net/embed/${bunnyLibraryId || process.env.NEXT_PUBLIC_BUNNY_LIBRARY_ID || '581413'}/${currentVideo.bunnyVideoId}?autoplay=false&preload=true`}
                                         title={currentVideo.title}
                                         loading="lazy"
                                         style={{ border: 0, width: '100%', height: '100%' }}

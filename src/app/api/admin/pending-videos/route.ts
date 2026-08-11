@@ -100,6 +100,7 @@ export async function GET() {
             data: {
                 videos: pendingVideos,
                 count: pendingVideos.length,
+                bunnyLibraryId: process.env.BUNNY_LIBRARY_ID || '581413',
             },
         });
     } catch (error: any) {

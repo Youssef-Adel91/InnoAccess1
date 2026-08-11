@@ -21,16 +21,17 @@ interface VideoApprovalCardProps {
         trainerEmail: string;
         uploadedAt: Date;
     };
+    bunnyLibraryId?: string;
     onStatusUpdate?: () => void;
 }
 
-export function VideoApprovalCard({ video, onStatusUpdate }: VideoApprovalCardProps) {
+export function VideoApprovalCard({ video, bunnyLibraryId, onStatusUpdate }: VideoApprovalCardProps) {
     const [showRejectForm, setShowRejectForm] = useState(false);
     const [rejectionReason, setRejectionReason] = useState('');
     const [processing, setProcessing] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const libraryId = process.env.NEXT_PUBLIC_BUNNY_LIBRARY_ID || '581413';
+    const libraryId = bunnyLibraryId || process.env.NEXT_PUBLIC_BUNNY_LIBRARY_ID || '581413';
 
     const handleApprove = async () => {
         setProcessing(true);

@@ -30,6 +30,7 @@ export default function AdminApprovalsPage() {
     const { user, isLoaded } = useUser();
     const router = useRouter();
     const [videos, setVideos] = useState<PendingVideo[]>([]);
+    const [bunnyLibraryId, setBunnyLibraryId] = useState<string>('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [filter, setFilter] = useState<{ course?: string; trainer?: string }>({});
@@ -60,6 +61,9 @@ export default function AdminApprovalsPage() {
                         ? data.data.videos
                         : [];
                 setVideos(videosList);
+                if (data.data.bunnyLibraryId) {
+                    setBunnyLibraryId(data.data.bunnyLibraryId);
+                }
             } else {
                 setError(data.error?.message || 'Failed to fetch pending videos');
                 setVideos([]);
@@ -210,6 +214,7 @@ export default function AdminApprovalsPage() {
                             <VideoApprovalCard
                                 key={`${video.courseId}-${video.moduleIndex}-${video.videoIndex}`}
                                 video={video}
+                                bunnyLibraryId={bunnyLibraryId}
                                 onStatusUpdate={fetchPendingVideos}
                             />
                         ))}

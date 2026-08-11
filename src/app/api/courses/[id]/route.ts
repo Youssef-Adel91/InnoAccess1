@@ -98,6 +98,7 @@ export async function GET(
             success: true,
             data: {
                 course: JSON.parse(JSON.stringify(course)),
+                bunnyLibraryId: process.env.BUNNY_LIBRARY_ID || '581413',
             },
         });
     } catch (error: any) {
