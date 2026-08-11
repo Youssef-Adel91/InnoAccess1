@@ -10,7 +10,10 @@ interface VideoApprovalCardProps {
         moduleIndex: number;
         moduleTitle: string;
         videoIndex: number;
-        bunnyVideoId: string;
+        videoType?: string;
+        bunnyVideoId?: string;
+        url?: string;
+        youtubeUrl?: string;
         title: string;
         duration: number;
         transcript: string;
@@ -126,13 +129,26 @@ export function VideoApprovalCard({ video, onStatusUpdate }: VideoApprovalCardPr
             {/* Video Player */}
             <div className="mb-4">
                 <div className="relative w-full" style={{ paddingBottom: '56.25%' }}>
-                    <iframe
-                        src={`https://iframe.mediadelivery.net/embed/${libraryId}/${video.bunnyVideoId}?autoplay=false&preload=true`}
-                        loading="lazy"
-                        className="absolute top-0 left-0 w-full h-full rounded-lg"
-                        allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture"
-                        allowFullScreen
-                    ></iframe>
+                    {video.videoType === 'youtube' && (video.youtubeUrl || video.url) ? (
+                        <iframe
+                            src={`https://www.youtube.com/embed/${(video.youtubeUrl || video.url || '').includes('v=') ? (video.youtubeUrl || video.url || '').split('v=')[1].split('&')[0] : (video.youtubeUrl || video.url || '').split('/').pop()}`}
+                            className="absolute top-0 left-0 w-full h-full rounded-lg"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                        ></iframe>
+                    ) : (video.videoType === 'upload' || !video.videoType) && video.bunnyVideoId ? (
+                        <iframe
+                            src={`https://iframe.mediadelivery.net/embed/${libraryId}/${video.bunnyVideoId}?autoplay=false&preload=true`}
+                            loading="lazy"
+                            className="absolute top-0 left-0 w-full h-full rounded-lg"
+                            allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture"
+                            allowFullScreen
+                        ></iframe>
+                    ) : (
+                        <div className="absolute top-0 left-0 w-full h-full bg-gray-200 flex items-center justify-center rounded-lg">
+                            <span className="text-gray-500">Video format not supported or URL is missing</span>
+                        </div>
+                    )}
                 </div>
             </div>
 

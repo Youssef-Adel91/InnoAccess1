@@ -12,7 +12,10 @@ interface PendingVideo {
     moduleTitle: string;
     videoIndex: number;
     videoId: string;
-    bunnyVideoId: string;
+    videoType?: string;
+    bunnyVideoId?: string;
+    url?: string;
+    youtubeUrl?: string;
     title: string;
     duration: number;
     transcript: string;

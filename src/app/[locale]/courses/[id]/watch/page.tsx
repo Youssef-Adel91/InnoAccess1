@@ -128,11 +128,11 @@ export default function CoursePlayerPage() {
                         <div>
                             {/* ── Video Player: YouTube or Bunny.net ── */}
                             <div className="aspect-video bg-black">
-                                {currentVideo.videoType === 'youtube' && currentVideo.youtubeUrl ? (
+                                {currentVideo.videoType === 'youtube' && (currentVideo.youtubeUrl || currentVideo.url) ? (
                                     /* Accessible YouTube player with strict RBAC and deterrence */
                                     <div className="w-full h-full">
                                         <SecureYouTubePlayer
-                                            youtubeUrl={currentVideo.youtubeUrl}
+                                            youtubeUrl={currentVideo.youtubeUrl || currentVideo.url}
                                         />
                                     </div>
                                 ) : (
