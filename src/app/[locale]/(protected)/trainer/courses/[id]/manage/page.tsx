@@ -350,7 +350,7 @@ export default function ManageCoursePage() {
             <div className="max-w-5xl mx-auto px-4">
                 {/* Back Link */}
                 <Link
-                    href="/trainer/dashboard"
+                    href="/trainer/courses"
                     className="inline-flex items-center text-gray-600 hover:text-gray-900 mb-6"
                 >
                     <ArrowLeft className="h-5 w-5 mr-2" />

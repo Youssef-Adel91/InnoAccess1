@@ -178,7 +178,7 @@ export default function JoinTrainerPage() {
                                 {t('approvedText')}
                             </p>
                             <button
-                                onClick={() => router.push('/trainer/dashboard')}
+                                onClick={() => router.push('/trainer/courses')}
                                 className="bg-blue-600 text-white py-3 px-6 rounded-lg font-medium hover:bg-blue-700 transition-colors"
                             >
                                 {t('goToDashboard')}

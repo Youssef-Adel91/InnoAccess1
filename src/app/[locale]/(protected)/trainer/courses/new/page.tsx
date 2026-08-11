@@ -163,7 +163,7 @@ export default function CreateCoursePage() {
             <div className="max-w-3xl mx-auto px-4">
                 {/* Back Link */}
                 <Link
-                    href="/trainer/dashboard"
+                    href="/trainer/courses"
                     className="inline-flex items-center text-gray-600 hover:text-gray-900 mb-6"
                 >
                     <ArrowLeft className="h-5 w-5 mr-2" />
@@ -492,7 +492,7 @@ export default function CreateCoursePage() {
                     {/* Submit Button */}
                     <div className="flex justify-end space-x-4">
                         <Link
-                            href="/trainer/dashboard"
+                            href="/trainer/courses"
                             className="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
                         >
                             Cancel

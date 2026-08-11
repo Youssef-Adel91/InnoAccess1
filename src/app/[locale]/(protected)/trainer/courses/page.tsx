@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useSession } from 'next-auth/react';
+import { useUser } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getTrainerCourses } from '@/app/actions/courseManagement';
@@ -32,7 +32,7 @@ interface Course {
 }
 
 export default function TrainerDashboard() {
-    const { data: session, status } = useSession();
+    const { isLoaded, isSignedIn } = useUser();
     const router = useRouter();
     const [courses, setCourses] = useState<Course[]>([]);
     const [loading, setLoading] = useState(true);
@@ -40,19 +40,19 @@ export default function TrainerDashboard() {
 
     // Check authorization
     useEffect(() => {
-        if (status === 'loading') return;
+        if (!isLoaded) return;
 
-        if (!session || session.user.role !== 'trainer') {
+        if (!isSignedIn) {
             router.push('/');
         }
-    }, [session, status, router]);
+    }, [isLoaded, isSignedIn, router]);
 
     // Fetch courses
     useEffect(() => {
-        if (session?.user.role === 'trainer') {
+        if (isLoaded && isSignedIn) {
             fetchCourses();
         }
-    }, [session]);
+    }, [isLoaded, isSignedIn]);
 
     const fetchCourses = async () => {
         setLoading(true);
