@@ -95,7 +95,7 @@ export default function ManageCoursePage() {
         if ((user?.publicMetadata?.role as string) === 'trainer' || (user?.publicMetadata?.role as string) === 'company') {
             fetchCourse();
         }
-    }, [session, courseId]);
+    }, [isSignedIn, courseId]);
 
     const fetchCourse = async () => {
         setLoading(true);

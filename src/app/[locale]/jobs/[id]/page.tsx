@@ -77,7 +77,7 @@ export default function JobDetailsPage() {
 
         fetchJob();
         checkIfApplied();
-    }, [params.id, session]);
+    }, [params.id, isSignedIn]);
 
     const handleApply = () => {
         if (!isSignedIn) {

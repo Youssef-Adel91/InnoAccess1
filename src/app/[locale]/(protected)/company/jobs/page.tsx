@@ -35,14 +35,14 @@ export default function CompanyJobsPage() {
     }, []);
 
     useEffect(() => {
-        if ((isLoaded && !isSignedIn) || (session && (user?.publicMetadata?.role as string) !== 'company')) {
+        if ((isLoaded && !isSignedIn) || (isSignedIn && (user?.publicMetadata?.role as string) !== 'company')) {
             redirect('/dashboard');
         }
 
         if (status === 'authenticated' && (user?.publicMetadata?.role as string) === 'company') {
             fetchJobs();
         }
-    }, [status, session, filter]);
+    }, [isLoaded, isSignedIn, filter]);
 
     const fetchJobs = async () => {
         try {

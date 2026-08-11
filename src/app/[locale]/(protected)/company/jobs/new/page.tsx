@@ -9,16 +9,16 @@ export default function NewJobPage() {
     const { user, isLoaded, isSignedIn } = useUser();
 
     useEffect(() => {
-        if ((isLoaded && !isSignedIn) || (session && (user?.publicMetadata?.role as string) !== 'company')) {
+        if ((isLoaded && !isSignedIn) || (isSignedIn && (user?.publicMetadata?.role as string) !== 'company')) {
             redirect('/dashboard');
         }
 
         // Redirect if company not approved
-        if (session && (user?.publicMetadata?.role as string) === 'company' && !isSignedIn.user.isApproved) {
+        if (isSignedIn && (user?.publicMetadata?.role as string) === 'company' && !isSignedIn.user.isApproved) {
             alert('Your company account is pending admin approval.');
             redirect('/dashboard');
         }
-    }, [status, session]);
+    }, [isLoaded, isSignedIn]);
 
     if (!isLoaded) {
         return (

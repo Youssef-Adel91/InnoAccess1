@@ -14,14 +14,14 @@ export default function EditJobPage() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        if ((isLoaded && !isSignedIn) || (session && (user?.publicMetadata?.role as string) !== 'company')) {
+        if ((isLoaded && !isSignedIn) || (isSignedIn && (user?.publicMetadata?.role as string) !== 'company')) {
             redirect('/dashboard');
         }
 
         if (status === 'authenticated' && (user?.publicMetadata?.role as string) === 'company') {
             fetchJobData();
         }
-    }, [status, session, jobId]);
+    }, [isLoaded, isSignedIn, jobId]);
 
     const fetchJobData = async () => {
         try {
