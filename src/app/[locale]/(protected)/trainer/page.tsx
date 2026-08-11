@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { useUser } from '@clerk/nextjs';
+import React, { useEffect, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import { useTranslations } from 'next-intl';
 import {
     Award,
@@ -13,28 +13,82 @@ import {
     TrendingUp,
 } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
+import { getTrainerCourses } from '@/app/actions/courseManagement';
 
 export default function TrainerDashboardPage() {
     const t = useTranslations('Dashboard');
-    const { user } = useUser();
+    const { data: session, status } = useSession();
+    const userName = session?.user?.name || 'Trainer';
 
-    const userName = user?.firstName || user?.fullName || 'Trainer';
+    const [courses, setCourses] = useState<any[]>([]);
+    const [finance, setFinance] = useState<any>(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        if (status === 'loading') return;
+        if (status === 'unauthenticated' || session?.user?.role !== 'trainer') return;
+
+        async function loadData() {
+            try {
+                const coursesRes = await getTrainerCourses();
+                if (coursesRes.success) {
+                    setCourses(coursesRes.data.courses || []);
+                }
+
+                const financeRes = await fetch('/api/trainer/finance');
+                const financeData = await financeRes.json();
+                if (financeData.success) {
+                    setFinance(financeData.data);
+                }
+            } catch (error) {
+                console.error("Failed to fetch dashboard data:", error);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        loadData();
+    }, [status, session]);
+
+    if (status === 'loading' || loading) {
+        return (
+            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+                <div className="text-center">
+                    <div className="animate-spin rounded-full h-12 w-12 border-4 border-purple-600 border-t-transparent mx-auto"></div>
+                    <p className="mt-4 text-gray-600 font-medium">جاري تحميل بيانات لوحة التحكم...</p>
+                </div>
+            </div>
+        );
+    }
+
+    const publishedCourses = courses.filter(c => c.isPublished);
+    const totalStudents = courses.reduce((sum, c) => sum + (c.enrollmentCount || 0), 0);
+
+    const availableBalance = finance?.wallet?.availableBalance || 0;
+    const totalEarned = finance?.wallet?.totalEarned || 0;
+
+    // Platform fee example calculation based on earnings (if 10%)
+    // But typically the totalEarned is the net amount. If you want to show gross, you'd need gross data.
+    // We will just show totalEarned for Lifetime Earnings.
+
+    const formatEGP = (num: number) => 
+        new Intl.NumberFormat('ar-EG', { style: 'currency', currency: 'EGP', maximumFractionDigits: 0 }).format(num);
 
     return (
-        <main className="min-h-screen bg-gray-50 py-10 px-4 sm:px-6 lg:px-8">
+        <main className="min-h-screen bg-gray-50 py-10 px-4 sm:px-6 lg:px-8" dir="rtl">
             <div className="max-w-7xl mx-auto space-y-8">
                 {/* Welcome Banner - Purple Accent Theme */}
-                <div className="bg-gradient-to-r from-purple-600 to-purple-800 rounded-3xl p-6 sm:p-10 text-white shadow-lg shadow-purple-600/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+                <div className="bg-gradient-to-r from-purple-800 to-purple-600 rounded-3xl p-6 sm:p-10 text-white shadow-lg shadow-purple-600/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
                     <div>
                         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/30 text-purple-100 text-xs font-semibold mb-3">
                             <Award className="w-4 h-4" />
-                            <span>Trainer Account</span>
+                            <span>حساب المدرب</span>
                         </div>
                         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                            Welcome back, {userName}!
+                            مرحباً بعودتك، {userName}!
                         </h1>
                         <p className="mt-2 text-purple-100 max-w-xl text-sm sm:text-base">
-                            Empower inclusive learning on InnoAccess. Manage your courses, track student engagement, and review your revenue in real-time.
+                            إدارة دوراتك التدريبية، متابعة تفاعل الطلاب، والاطلاع على أرباحك في الوقت الفعلي.
                         </p>
                     </div>
                     <Link
@@ -42,21 +96,21 @@ export default function TrainerDashboardPage() {
                         className="px-6 py-3 rounded-xl bg-white text-purple-700 font-bold hover:bg-purple-50 transition-colors shadow-sm flex items-center gap-2 whitespace-nowrap"
                     >
                         <PlusCircle className="w-4 h-4" />
-                        <span>Create New Course</span>
+                        <span>إنشاء دورة جديدة</span>
                     </Link>
                 </div>
 
-                {/* Trainer KPI Metrics: Total Students, Revenue, Published Courses */}
+                {/* Trainer KPI Metrics */}
                 <section>
                     <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
                         <TrendingUp className="w-5 h-5 text-purple-600" />
-                        <span>Trainer Performance</span>
+                        <span>أداء المدرب</span>
                     </h2>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-gray-500">Total Students</p>
-                                <p className="text-3xl font-extrabold text-gray-900 mt-1">342</p>
+                                <p className="text-sm font-medium text-gray-500">إجمالي الطلاب</p>
+                                <p className="text-3xl font-extrabold text-gray-900 mt-1">{totalStudents}</p>
                             </div>
                             <div className="p-3 bg-purple-50 rounded-xl text-purple-600">
                                 <Users className="w-6 h-6" />
@@ -65,8 +119,8 @@ export default function TrainerDashboardPage() {
 
                         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-gray-500">Total Revenue</p>
-                                <p className="text-3xl font-extrabold text-purple-600 mt-1">$4,850</p>
+                                <p className="text-sm font-medium text-gray-500">إجمالي الأرباح</p>
+                                <p className="text-3xl font-extrabold text-purple-600 mt-1">{formatEGP(totalEarned)}</p>
                             </div>
                             <div className="p-3 bg-purple-50 rounded-xl text-purple-600">
                                 <DollarSign className="w-6 h-6" />
@@ -75,8 +129,8 @@ export default function TrainerDashboardPage() {
 
                         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-gray-500">Published Courses</p>
-                                <p className="text-3xl font-extrabold text-gray-900 mt-1">3</p>
+                                <p className="text-sm font-medium text-gray-500">الدورات المنشورة</p>
+                                <p className="text-3xl font-extrabold text-gray-900 mt-1">{publishedCourses.length}</p>
                             </div>
                             <div className="p-3 bg-purple-50 rounded-xl text-purple-600">
                                 <BookOpen className="w-6 h-6" />
@@ -85,94 +139,82 @@ export default function TrainerDashboardPage() {
                     </div>
                 </section>
 
-                {/* Main Section: My Published Courses & Revenue Breakdown */}
+                {/* Main Section */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                    {/* Published Courses (2 columns) */}
+                    {/* Published Courses */}
                     <section className="lg:col-span-2 space-y-4">
                         <div className="flex items-center justify-between">
                             <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
                                 <BookOpen className="w-5 h-5 text-purple-600" />
-                                <span>My Published Courses</span>
+                                <span>دوراتي المنشورة</span>
                             </h2>
                             <Link href="/trainer/courses" className="text-sm font-semibold text-purple-600 hover:underline">
-                                Manage all
+                                إدارة الكل
                             </Link>
                         </div>
 
                         <div className="space-y-4">
-                            {/* Course 1 */}
-                            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:border-purple-200 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                <div>
-                                    <span className="text-xs font-semibold uppercase tracking-wider text-purple-600 bg-purple-50 px-2.5 py-1 rounded-md">
-                                        Active
-                                    </span>
-                                    <h3 className="text-lg font-bold text-gray-900 mt-2">
-                                        Accessible React & Next.js UI Masterclass
-                                    </h3>
-                                    <p className="text-sm text-gray-500 mt-1">
-                                        184 enrolled students • 4.9 ★★★★★
-                                    </p>
-                                </div>
-                                <div className="flex items-center gap-4 shrink-0">
-                                    <div className="text-right">
-                                        <p className="text-sm text-gray-500">Revenue</p>
-                                        <p className="text-lg font-bold text-gray-900">$2,420</p>
-                                    </div>
+                            {publishedCourses.length === 0 ? (
+                                <div className="bg-white rounded-2xl p-8 border border-gray-100 text-center shadow-sm">
+                                    <BookOpen className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                                    <p className="text-gray-900 font-bold text-lg mb-1">لم تقم بنشر أي دورات حتى الآن.</p>
+                                    <p className="text-gray-500 text-sm mb-4">ابدأ رحلتك الآن وشارك معرفتك مع الطلاب.</p>
                                     <Link
                                         href="/trainer/courses"
-                                        className="p-2 rounded-xl border border-gray-200 hover:bg-purple-50 hover:border-purple-300 text-purple-600 transition-colors"
+                                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-purple-600 text-white font-medium hover:bg-purple-700 transition-colors"
                                     >
-                                        <ArrowRight className="w-5 h-5" />
+                                        <PlusCircle className="w-4 h-4" />
+                                        <span>إنشاء دورتك الأولى</span>
                                     </Link>
                                 </div>
-                            </div>
-
-                            {/* Course 2 */}
-                            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:border-purple-200 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                <div>
-                                    <span className="text-xs font-semibold uppercase tracking-wider text-purple-600 bg-purple-50 px-2.5 py-1 rounded-md">
-                                        Active
-                                    </span>
-                                    <h3 className="text-lg font-bold text-gray-900 mt-2">
-                                        WCAG Compliance for Modern Developers
-                                    </h3>
-                                    <p className="text-sm text-gray-500 mt-1">
-                                        158 enrolled students • 4.8 ★★★★★
-                                    </p>
-                                </div>
-                                <div className="flex items-center gap-4 shrink-0">
-                                    <div className="text-right">
-                                        <p className="text-sm text-gray-500">Revenue</p>
-                                        <p className="text-lg font-bold text-gray-900">$2,430</p>
+                            ) : (
+                                publishedCourses.slice(0, 5).map((course: any) => (
+                                    <div key={course._id} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:border-purple-200 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                        <div>
+                                            <span className="text-xs font-semibold uppercase tracking-wider text-green-700 bg-green-50 px-2.5 py-1 rounded-md border border-green-200">
+                                                نشط
+                                            </span>
+                                            <h3 className="text-lg font-bold text-gray-900 mt-2 line-clamp-1">
+                                                {course.title}
+                                            </h3>
+                                            <p className="text-sm text-gray-500 mt-1">
+                                                {course.enrollmentCount || 0} طالب مسجل 
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-4 shrink-0">
+                                            <div className="text-left">
+                                                <p className="text-sm text-gray-500">السعر</p>
+                                                <p className="text-lg font-bold text-gray-900">
+                                                    {course.isFree ? 'مجاني' : formatEGP(course.price || 0)}
+                                                </p>
+                                            </div>
+                                            <Link
+                                                href={`/trainer/courses/${course._id}/manage`}
+                                                className="p-2 rounded-xl border border-gray-200 hover:bg-purple-50 hover:border-purple-300 text-purple-600 transition-colors mr-2"
+                                            >
+                                                <ArrowRight className="w-5 h-5 rotate-180 sm:rotate-0" />
+                                            </Link>
+                                        </div>
                                     </div>
-                                    <Link
-                                        href="/trainer/courses"
-                                        className="p-2 rounded-xl border border-gray-200 hover:bg-purple-50 hover:border-purple-300 text-purple-600 transition-colors"
-                                    >
-                                        <ArrowRight className="w-5 h-5" />
-                                    </Link>
-                                </div>
-                            </div>
+                                ))
+                            )}
                         </div>
                     </section>
 
-                    {/* Revenue Sidebar Section (1 column) */}
+                    {/* Revenue Sidebar Section */}
                     <section className="space-y-4">
                         <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
                             <DollarSign className="w-5 h-5 text-purple-600" />
-                            <span>Revenue</span>
+                            <span>الأرباح والمحفظة</span>
                         </h2>
 
                         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 space-y-6">
                             <div>
                                 <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                                    Current Balance
+                                    الرصيد المتاح للسحب
                                 </p>
-                                <p className="text-3xl font-extrabold text-purple-600 mt-1">
-                                    $1,240.00
-                                </p>
-                                <p className="text-xs text-gray-400 mt-1">
-                                    Available for payout on the 1st of next month
+                                <p className="text-3xl font-extrabold text-emerald-600 mt-1">
+                                    {formatEGP(availableBalance)}
                                 </p>
                             </div>
 
@@ -180,12 +222,12 @@ export default function TrainerDashboardPage() {
 
                             <div className="space-y-3">
                                 <div className="flex items-center justify-between text-sm">
-                                    <span className="text-gray-600">Lifetime Earnings</span>
-                                    <span className="font-bold text-gray-900">$4,850.00</span>
+                                    <span className="text-gray-600">إجمالي الأرباح مدى الحياة</span>
+                                    <span className="font-bold text-gray-900">{formatEGP(totalEarned)}</span>
                                 </div>
                                 <div className="flex items-center justify-between text-sm">
-                                    <span className="text-gray-600">Platform Fee (10%)</span>
-                                    <span className="font-bold text-gray-500">-$485.00</span>
+                                    <span className="text-gray-600">الرصيد المعلق</span>
+                                    <span className="font-bold text-amber-600">{formatEGP(finance?.wallet?.pendingBalance || 0)}</span>
                                 </div>
                             </div>
 
@@ -193,7 +235,7 @@ export default function TrainerDashboardPage() {
                                 href="/trainer/finance"
                                 className="w-full block text-center py-3 rounded-xl bg-purple-600 hover:bg-purple-700 font-bold text-white transition-colors shadow-md shadow-purple-600/20"
                             >
-                                View Finance Ledger
+                                عرض السجل المالي
                             </Link>
                         </div>
                     </section>
