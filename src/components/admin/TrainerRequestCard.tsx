@@ -91,10 +91,10 @@ export function TrainerRequestCard({ application, onStatusUpdate }: TrainerReque
             {/* Header */}
             <div className="mb-4">
                 <h3 className="text-xl font-bold text-gray-900 mb-1">
-                    {application.userId.name}
+                    {application.userId?.name || 'Unknown User'}
                 </h3>
                 <p className="text-gray-600">
-                    ✉️ {application.userId.email}
+                    ✉️ {application.userId?.email || 'N/A'}
                 </p>
                 <p className="text-sm text-gray-500 mt-1">
                     Applied on: {formatDate(application.createdAt)}

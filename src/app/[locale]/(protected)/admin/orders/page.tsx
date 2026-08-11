@@ -187,16 +187,16 @@ export default function AdminOrdersPage() {
                                         <td className="px-6 py-4 whitespace-nowrap">
                                             <div>
                                                 <div className="text-sm font-medium text-gray-900">
-                                                    {order.userId.name}
+                                                    {order.userId?.name || 'Unknown User'}
                                                 </div>
                                                 <div className="text-sm text-gray-500">
-                                                    {order.userId.email}
+                                                    {order.userId?.email || 'N/A'}
                                                 </div>
                                             </div>
                                         </td>
                                         <td className="px-6 py-4">
                                             <div className="text-sm text-gray-900 max-w-xs truncate">
-                                                {order.courseId.title}
+                                                {order.courseId?.title || 'Deleted Course'}
                                             </div>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">

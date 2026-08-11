@@ -157,7 +157,7 @@ export default function ApplicantsPage() {
                         {sortedApplicants.map((applicant) => {
                             const isAccepted = applicant.status === 'accepted';
                             const isRejected = applicant.status === 'rejected';
-                            const candidateName = applicant.userId.name;
+                            const candidateName = applicant.userId?.name || 'Unknown Candidate';
 
                             return (
                                 <div
@@ -192,7 +192,7 @@ export default function ApplicantsPage() {
                                                     {candidateName}
                                                 </h2>
                                                 <p className="text-sm text-gray-600 mb-2">
-                                                    {applicant.userId.email}
+                                                    {applicant.userId?.email || 'N/A'}
                                                 </p>
                                                 <p className="text-xs text-gray-500">
                                                     Date: {new Date(applicant.appliedAt).toLocaleDateString('en-US', {
