@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { useSession }   from 'next-auth/react';
+import { useUser }   from '@clerk/nextjs';
 import { redirect }     from 'next/navigation';
 import {
     Clock, CheckCircle, BadgeCheck, TrendingUp
@@ -61,7 +61,7 @@ const STATUS_CONFIG = {
 // ─── Page ──────────────────────────────────────────────────────────────────────
 
 export default function TrainerFinancePage() {
-    const { data: session, status } = useSession();
+    const { user, isLoaded, isSignedIn } = useUser();
     const t = useTranslations('TrainerFinance');
 
     const [data,          setData]          = useState<DashboardData | null>(null);
@@ -87,13 +87,13 @@ export default function TrainerFinancePage() {
     }, []);
 
     useEffect(() => {
-        if (session?.user?.role === 'trainer') {
+        if (isLoaded && isSignedIn) {
             fetchAll();
         }
-    }, [session, fetchAll]);
+    }, [isLoaded, isSignedIn, fetchAll]);
 
     // ── Auth guards ───────────────────────────────────────────────────────────
-    if (status === 'loading' || isLoading) {
+    if (!isLoaded || isLoading) {
         return (
             <main id="main-content" className="min-h-screen bg-gray-50 flex items-center justify-center">
                 <div className="text-center">
@@ -104,7 +104,7 @@ export default function TrainerFinancePage() {
         );
     }
 
-    if (status === 'unauthenticated' || session?.user?.role !== 'trainer') {
+    if (isLoaded && !isSignedIn) {
         redirect('/dashboard');
     }
 
