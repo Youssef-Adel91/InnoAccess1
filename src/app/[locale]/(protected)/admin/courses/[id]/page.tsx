@@ -28,7 +28,6 @@ export default async function AdminCourseAnalyticsPage({ params }: { params: { i
 
     // 1. Fetch Course with Trainer details
     const course = await Course.findById(params.id)
-        .populate('trainerId', 'name email')
         .lean() as any;
 
     if (!course) {
@@ -37,9 +36,33 @@ export default async function AdminCourseAnalyticsPage({ params }: { params: { i
 
     // 2. Fetch Enrollments with User details
     const enrollments = await Enrollment.find({ courseId: course._id })
-        .populate('userId', 'name email')
         .sort({ enrolledAt: -1 })
         .lean() as any[];
+
+    // 3. Fetch users from Clerk
+    const { clerkClient } = await import('@clerk/nextjs/server');
+    const client = await clerkClient();
+    
+    // Collect all user IDs (trainer + students)
+    const allUserIds = new Set<string>();
+    if (course.trainerId && typeof course.trainerId === 'string') allUserIds.add(course.trainerId);
+    enrollments.forEach(e => {
+        if (e.userId && typeof e.userId === 'string') allUserIds.add(e.userId);
+    });
+    
+    const userIdsArray = Array.from(allUserIds);
+    const users = userIdsArray.length > 0 ? await client.users.getUserList({ userId: userIdsArray }) : { data: [] };
+    const userMap = new Map(users.data.map(u => [u.id, { _id: u.id, name: (u.firstName && u.lastName) ? `${u.firstName} ${u.lastName}` : (u.firstName || 'Unknown User'), email: u.emailAddresses[0]?.emailAddress || '' }]));
+    
+    if (course.trainerId && typeof course.trainerId === 'string') {
+        course.trainerId = userMap.get(course.trainerId) || { _id: course.trainerId, name: 'Unknown Trainer', email: '' };
+    }
+    
+    enrollments.forEach(e => {
+        if (e.userId && typeof e.userId === 'string') {
+            e.userId = userMap.get(e.userId) || { _id: e.userId, name: 'Unknown User', email: '' };
+        }
+    });
 
     return (
         <main className="min-h-screen bg-gray-50 py-8">

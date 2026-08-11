@@ -1,3 +1,4 @@
+import { clerkClient } from '@clerk/nextjs/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { z } from 'zod';
@@ -137,11 +138,23 @@ export async function GET(request: NextRequest) {
             // Get courses with pagination
             const courses = await Course.find(query)
                 .populate('categoryId', 'name slug')
-                .populate('trainerId', 'name email profile')
+                
                 .sort({ createdAt: -1 })
                 .skip((page - 1) * limit)
                 .limit(limit)
                 .lean();
+
+            
+            const client = await clerkClient();
+            const trainerIds = Array.from(new Set(courses.map((c: any) => c.trainerId).filter(Boolean)));
+            const users = trainerIds.length > 0 ? await client.users.getUserList({ userId: trainerIds as string[] }) : { data: [] };
+            const userMap = new Map(users.data.map(u => [u.id, { _id: u.id, name: (u.firstName && u.lastName) ? `${u.firstName} ${u.lastName}` : (u.firstName || 'Unknown Trainer'), email: u.emailAddresses[0]?.emailAddress || '' }]));
+            
+            courses.forEach((c: any) => {
+                if (c.trainerId && typeof c.trainerId === 'string') {
+                    c.trainerId = userMap.get(c.trainerId) || { _id: c.trainerId, name: 'Unknown Trainer', email: '' };
+                }
+            });
 
             const total = await Course.countDocuments(query);
 
@@ -253,7 +266,7 @@ export async function POST(request: NextRequest) {
             isPublished: false, // Draft by default
         });
 
-        await course.populate('trainerId', 'name email profile');
+        await course;
 
         return NextResponse.json(
             {

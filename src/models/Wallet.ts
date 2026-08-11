@@ -36,7 +36,7 @@ export type WalletUserType = 'trainer' | 'volunteer';
 export interface IWallet extends Document {
     /** The user who owns this wallet (trainer or volunteer) */
     userId: string;
-    volunteerId?:     Types.ObjectId;
+    volunteerId?:     string;
 
     /** Discriminator: which role this wallet belongs to */
     userType:         WalletUserType;
@@ -59,7 +59,7 @@ const WalletSchema = new Schema<IWallet>(
             required: [true, 'User ID is required'],
         },
         volunteerId: {
-            type:     Schema.Types.ObjectId,
+            type:     String,
             ref:      'User',
             default:  function (this: any) {
                 return this.userId;

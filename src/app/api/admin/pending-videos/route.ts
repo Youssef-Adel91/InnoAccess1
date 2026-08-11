@@ -43,8 +43,18 @@ export async function GET() {
 
         // Fetch all courses with their modules and videos
         const courses = await Course.find({ isDeleted: false })
-            .populate('trainerId', 'name email')
-            .lean();
+            .lean() as any[];
+
+        const { clerkClient } = await import('@clerk/nextjs/server');
+        const client = await clerkClient();
+        const trainerIds = Array.from(new Set(courses.map((c: any) => c.trainerId).filter(Boolean)));
+        const users = trainerIds.length > 0 ? await client.users.getUserList({ userId: trainerIds as string[] }) : { data: [] };
+        const userMap = new Map(users.data.map(u => [u.id, { _id: u.id, name: (u.firstName && u.lastName) ? `${u.firstName} ${u.lastName}` : (u.firstName || 'Unknown Trainer'), email: u.emailAddresses[0]?.emailAddress || '' }]));
+        courses.forEach((c: any) => {
+            if (c.trainerId && typeof c.trainerId === 'string') {
+                c.trainerId = userMap.get(c.trainerId) || { _id: c.trainerId, name: 'Unknown Trainer', email: '' };
+            }
+        });
 
         // Extract all pending videos
         const pendingVideos: any[] = [];

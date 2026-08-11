@@ -27,8 +27,22 @@ export async function GET(
 
         const course = await Course.findById(id)
             .populate('categoryId', 'name slug')
-            .populate('trainerId', 'name email')
-            .lean();
+            .lean() as any;
+
+        if (course && course.trainerId && typeof course.trainerId === 'string') {
+            const { clerkClient } = await import('@clerk/nextjs/server');
+            const client = await clerkClient();
+            try {
+                const user = await client.users.getUser(course.trainerId);
+                course.trainerId = {
+                    _id: user.id,
+                    name: (user.firstName && user.lastName) ? `${user.firstName} ${user.lastName}` : (user.firstName || 'Unknown Trainer'),
+                    email: user.emailAddresses[0]?.emailAddress || ''
+                };
+            } catch (e) {
+                course.trainerId = { _id: course.trainerId, name: 'Unknown Trainer', email: '' };
+            }
+        }
 
         if (!course) {
             return NextResponse.json(

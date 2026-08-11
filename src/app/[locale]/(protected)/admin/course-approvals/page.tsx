@@ -11,14 +11,19 @@ export default async function AdminCourseApprovalsPage() {
 
     // Fetch courses pending approval — status is the canonical field, no isPublished filter
     const coursesDoc = await Course.find({ status: CourseStatus.PENDING_APPROVAL })
-        .populate('trainerId', 'name')
         .sort({ createdAt: 1 })
         .lean();
+
+    const { clerkClient } = await import('@clerk/nextjs/server');
+    const client = await clerkClient();
+    const trainerIds = Array.from(new Set(coursesDoc.map((c: any) => c.trainerId).filter(Boolean)));
+    const users = trainerIds.length > 0 ? await client.users.getUserList({ userId: trainerIds }) : { data: [] };
+    const userMap = new Map(users.data.map(u => [u.id, u.firstName && u.lastName ? `${u.firstName} ${u.lastName}` : (u.firstName || 'Unknown Trainer')]));
 
     const courses = coursesDoc.map((course: any) => ({
         _id:         course._id.toString(),
         title:       course.title,
-        trainerName: course.trainerId?.name || 'Unknown Trainer',
+        trainerName: course.trainerId ? userMap.get(course.trainerId) || 'Unknown Trainer' : 'Unknown Trainer',
         createdAt:   course.createdAt.toISOString(),
     }));
 

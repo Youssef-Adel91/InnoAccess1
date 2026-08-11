@@ -43,7 +43,8 @@ export interface IUserProfile {
 /**
  * User Document Interface
  */
-export interface IUser extends Document {
+export interface IUser extends Document<string> {
+    _id: string;
     name: string;
     email: string;
     password?: string; // Optional — not set for Google OAuth users
@@ -125,6 +126,7 @@ const UserProfileSchema = new Schema<IUserProfile>({
  */
 const UserSchema = new Schema<IUser>(
     {
+        _id: { type: String },
         name: {
             type: String,
             required: [true, 'Name is required'],
