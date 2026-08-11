@@ -35,7 +35,7 @@ export type WalletUserType = 'trainer' | 'volunteer';
 
 export interface IWallet extends Document {
     /** The user who owns this wallet (trainer or volunteer) */
-    userId:           Types.ObjectId;
+    userId: string;
     volunteerId?:     Types.ObjectId;
 
     /** Discriminator: which role this wallet belongs to */
@@ -54,8 +54,7 @@ export interface IWallet extends Document {
 
 const WalletSchema = new Schema<IWallet>(
     {
-        userId: {
-            type:     Schema.Types.ObjectId,
+        userId: { type: String,
             ref:      'User',
             required: [true, 'User ID is required'],
         },
@@ -131,3 +130,4 @@ if (mongoose.models.Wallet) {
 const Wallet: Model<IWallet> = mongoose.model<IWallet>('Wallet', WalletSchema);
 
 export default Wallet;
+

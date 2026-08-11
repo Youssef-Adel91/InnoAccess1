@@ -201,8 +201,7 @@ const CourseSchema = new Schema<ICourse>(
             ref: 'Category',
             required: [true, 'Category is required'],
         },
-        trainerId: {
-            type: Schema.Types.ObjectId,
+        trainerId: { type: String,
             ref: 'User',
             required: [true, 'Trainer ID is required'],
         },
@@ -355,3 +354,4 @@ CourseSchema.pre('save', function (next) {
 const Course: Model<ICourse> = mongoose.models.Course || mongoose.model<ICourse>('Course', CourseSchema);
 
 export default Course;
+

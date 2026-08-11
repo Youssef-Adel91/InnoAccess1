@@ -1,7 +1,7 @@
 'use server';
 
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
+
 import { connectDB } from '@/lib/db';
 import Course, { CourseStatus } from '@/models/Course';
 import { CourseType } from '@/types/course';
@@ -29,9 +29,9 @@ export async function createCourse(data: {
     allowedRoles?: string[];
 }) {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId } = auth();
 
-        if (!session || (session.user.role !== 'trainer' && session.user.role !== 'company')) {
+        if (!userId) {
             throw new Error('Unauthorized - only trainers and companies can create courses');
         }
 
@@ -67,7 +67,7 @@ export async function createCourse(data: {
             title: data.title,
             description: data.description,
             categoryId: new Types.ObjectId(data.categoryId),
-            trainerId: new Types.ObjectId(session.user.id),
+            trainerId: new Types.ObjectId(userId),
             isFree: data.isFree,
             price: data.isFree ? 0 : (data.price || 0),
             originalPrice: data.isFree ? undefined : (data.originalPrice || undefined),
@@ -118,9 +118,9 @@ export async function addModule(courseId: string, data: {
     order: number;
 }) {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId } = auth();
 
-        if (!session || (session.user.role !== 'trainer' && session.user.role !== 'company')) {
+        if (!userId) {
             throw new Error('Unauthorized - only trainers and companies can add modules');
         }
 
@@ -133,7 +133,7 @@ export async function addModule(courseId: string, data: {
             throw new Error('Course not found');
         }
 
-        if (course.trainerId.toString() !== session.user.id) {
+        if (course.trainerId.toString() !== userId) {
             throw new Error('Unauthorized - you can only modify your own courses');
         }
 
@@ -176,16 +176,16 @@ export async function addModule(courseId: string, data: {
  */
 export async function getTrainerCourses() {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId } = auth();
 
-        if (!session || (session.user.role !== 'trainer' && session.user.role !== 'company')) {
+        if (!userId) {
             throw new Error('Unauthorized - only trainers and companies can view their courses');
         }
 
         await connectDB();
 
         const courses = await Course.find({
-            trainerId: session.user.id,
+            trainerId: userId,
             isDeleted: false,
         })
             .populate('categoryId', 'name slug')
@@ -215,9 +215,9 @@ export async function getTrainerCourses() {
  */
 export async function getCourseForManagement(courseId: string) {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId } = auth();
 
-        if (!session || (session.user.role !== 'trainer' && session.user.role !== 'company')) {
+        if (!userId) {
             throw new Error('Unauthorized');
         }
 
@@ -231,7 +231,7 @@ export async function getCourseForManagement(courseId: string) {
             throw new Error('Course not found');
         }
 
-        if (course.trainerId.toString() !== session.user.id) {
+        if (course.trainerId.toString() !== userId) {
             throw new Error('Unauthorized - you can only manage your own courses');
         }
 
@@ -285,9 +285,9 @@ export async function getAllCategories() {
  */
 export async function publishCourse(courseId: string, isPublishing: boolean) {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId } = auth();
 
-        if (!session || (session.user.role !== 'trainer' && session.user.role !== 'company')) {
+        if (!userId) {
             throw new Error('Unauthorized');
         }
 
@@ -299,7 +299,7 @@ export async function publishCourse(courseId: string, isPublishing: boolean) {
             throw new Error('Course not found');
         }
 
-        if (course.trainerId.toString() !== session.user.id) {
+        if (course.trainerId.toString() !== userId) {
             throw new Error('Unauthorized - you can only publish your own courses');
         }
 
@@ -340,9 +340,9 @@ export async function publishCourse(courseId: string, isPublishing: boolean) {
  */
 export async function deleteModule(courseId: string, moduleIndex: number) {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId } = auth();
 
-        if (!session || (session.user.role !== 'trainer' && session.user.role !== 'company')) {
+        if (!userId) {
             throw new Error('Unauthorized');
         }
 
@@ -354,7 +354,7 @@ export async function deleteModule(courseId: string, moduleIndex: number) {
             throw new Error('Course not found');
         }
 
-        if (course.trainerId.toString() !== session.user.id) {
+        if (course.trainerId.toString() !== userId) {
             throw new Error('Unauthorized - you can only modify your own courses');
         }
 
@@ -390,9 +390,9 @@ export async function deleteModule(courseId: string, moduleIndex: number) {
  */
 export async function deleteVideo(courseId: string, moduleIndex: number, videoIndex: number) {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId } = auth();
 
-        if (!session || (session.user.role !== 'trainer' && session.user.role !== 'company')) {
+        if (!userId) {
             throw new Error('Unauthorized');
         }
 
@@ -404,7 +404,7 @@ export async function deleteVideo(courseId: string, moduleIndex: number, videoIn
             throw new Error('Course not found');
         }
 
-        if (course.trainerId.toString() !== session.user.id) {
+        if (course.trainerId.toString() !== userId) {
             throw new Error('Unauthorized - you can only modify your own courses');
         }
 
@@ -449,9 +449,9 @@ export async function updateModule(
     data: { title?: string; description?: string }
 ) {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId } = auth();
 
-        if (!session || (session.user.role !== 'trainer' && session.user.role !== 'company')) {
+        if (!userId) {
             throw new Error('Unauthorized');
         }
 
@@ -463,7 +463,7 @@ export async function updateModule(
             throw new Error('Course not found');
         }
 
-        if (course.trainerId.toString() !== session.user.id) {
+        if (course.trainerId.toString() !== userId) {
             throw new Error('Unauthorized - you can only modify your own courses');
         }
 
@@ -510,9 +510,9 @@ export async function updateLiveSessionLinks(
     }
 ) {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId } = auth();
 
-        if (!session || (session.user.role !== 'trainer' && session.user.role !== 'company')) {
+        if (!userId) {
             throw new Error('Unauthorized');
         }
 
@@ -524,7 +524,7 @@ export async function updateLiveSessionLinks(
             throw new Error('Course not found');
         }
 
-        if (course.trainerId.toString() !== session.user.id) {
+        if (course.trainerId.toString() !== userId) {
             throw new Error('Unauthorized - you can only modify your own courses');
         }
 
@@ -588,9 +588,9 @@ export async function saveYouTubeLesson(data: {
     };
 }) {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId } = auth();
 
-        if (!session || (session.user.role !== 'trainer' && session.user.role !== 'company')) {
+        if (!userId) {
             throw new Error('Unauthorized - only trainers and companies can add lessons');
         }
 
@@ -613,7 +613,7 @@ export async function saveYouTubeLesson(data: {
             throw new Error('Course not found');
         }
 
-        if (course.trainerId.toString() !== session.user.id) {
+        if (course.trainerId.toString() !== userId) {
             throw new Error('Unauthorized - you can only modify your own courses');
         }
 
@@ -635,7 +635,7 @@ export async function saveYouTubeLesson(data: {
             duration: 0,          // YouTube video duration not available without YouTube API
             order: data.videoData.order,
             status: 'approved',   // YouTube videos auto-approved (no transcoding needed)
-            uploadedBy: new Types.ObjectId(session.user.id),
+            uploadedBy: new Types.ObjectId(userId),
             uploadedAt: new Date(),
             isFreePreview: data.videoData.isFreePreview ?? false,
         };
@@ -671,3 +671,4 @@ export async function saveYouTubeLesson(data: {
 export async function getCreatorCourses() {
     return getTrainerCourses();
 }
+

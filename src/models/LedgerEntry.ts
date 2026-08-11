@@ -76,7 +76,7 @@ export interface ILedgerEntry extends Document {
      * Set for TRAINER_COMMISSION, VOLUNTEER_COMMISSION, and PAYOUT_SETTLED.
      * Null for GROSS_REVENUE, GATEWAY_FEE, NET_PLATFORM_PROFIT, MANUAL_EXPENSE.
      */
-    userId?: Types.ObjectId;
+    userId?: string;
 
     /**
      * Human-readable description for the admin ledger view.
@@ -122,8 +122,7 @@ const LedgerEntrySchema = new Schema<ILedgerEntry>(
             type: Schema.Types.ObjectId,
             ref:  'Course',
         },
-        userId: {
-            type: Schema.Types.ObjectId,
+        userId: { type: String,
             ref:  'User',
         },
         note: {
@@ -169,3 +168,4 @@ const LedgerEntry: Model<ILedgerEntry> =
     mongoose.model<ILedgerEntry>('LedgerEntry', LedgerEntrySchema);
 
 export default LedgerEntry;
+

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useSession } from 'next-auth/react';
+import { useAuth } from '@clerk/nextjs';
 import { useTranslations } from 'next-intl';
 import {
     Award,
@@ -17,45 +17,76 @@ import { getTrainerCourses } from '@/app/actions/courseManagement';
 
 export default function TrainerDashboardPage() {
     const t = useTranslations('Dashboard');
-    const { data: session, status } = useSession();
-    const userName = session?.user?.name || 'Trainer';
+    const { userId, isLoaded } = useAuth();
 
     const [courses, setCourses] = useState<any[]>([]);
     const [finance, setFinance] = useState<any>(null);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (status === 'loading') return;
-        if (status === 'unauthenticated' || session?.user?.role !== 'trainer') return;
+        if (!isLoaded) return;
+        if (!userId) return;
 
         async function loadData() {
+            setLoading(true);
+            setError(null);
             try {
                 const coursesRes = await getTrainerCourses();
                 if (coursesRes.success) {
                     setCourses(coursesRes.data.courses || []);
+                } else {
+                    throw new Error(coursesRes.error?.message || 'فشل جلب الدورات');
                 }
 
                 const financeRes = await fetch('/api/trainer/finance');
+                if (!financeRes.ok) throw new Error('فشل جلب البيانات المالية');
+                
                 const financeData = await financeRes.json();
                 if (financeData.success) {
                     setFinance(financeData.data);
+                } else {
+                    throw new Error(financeData.error?.message || 'فشل جلب البيانات المالية');
                 }
-            } catch (error) {
-                console.error("Failed to fetch dashboard data:", error);
+            } catch (err: any) {
+                console.error("Failed to fetch dashboard data:", err);
+                setError(err.message || "حدث خطأ أثناء جلب البيانات. يرجى المحاولة مرة أخرى.");
             } finally {
                 setLoading(false);
             }
         }
 
         loadData();
-    }, [status, session]);
+    }, [isLoaded, userId]);
 
-    if (status === 'loading' || loading) {
+    if (!isLoaded || loading) {
         return (
             <div className="min-h-screen bg-gray-50 flex items-center justify-center">
                 <div className="text-center">
                     <div className="animate-spin rounded-full h-12 w-12 border-4 border-purple-600 border-t-transparent mx-auto"></div>
                     <p className="mt-4 text-gray-600 font-medium">جاري تحميل بيانات لوحة التحكم...</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-4" dir="rtl">
+                <div className="bg-white p-8 rounded-2xl shadow-sm text-center max-w-md w-full border border-red-100">
+                    <div className="w-12 h-12 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <h3 className="text-lg font-bold text-gray-900 mb-2">عذراً، حدث خطأ</h3>
+                    <p className="text-gray-600 text-sm mb-6">{error}</p>
+                    <button 
+                        onClick={() => window.location.reload()}
+                        className="w-full py-2.5 px-4 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium"
+                    >
+                        إعادة المحاولة
+                    </button>
                 </div>
             </div>
         );
@@ -85,7 +116,7 @@ export default function TrainerDashboardPage() {
                             <span>حساب المدرب</span>
                         </div>
                         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                            مرحباً بعودتك، {userName}!
+                            مرحباً بك في لوحة تحكم المدرب
                         </h1>
                         <p className="mt-2 text-purple-100 max-w-xl text-sm sm:text-base">
                             إدارة دوراتك التدريبية، متابعة تفاعل الطلاب، والاطلاع على أرباحك في الوقت الفعلي.

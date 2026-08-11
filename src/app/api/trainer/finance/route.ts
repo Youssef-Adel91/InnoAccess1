@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
+
 import { connectDB } from '@/lib/db';
 import LedgerEntry, { LedgerEntryType } from '@/models/LedgerEntry';
 import Wallet from '@/models/Wallet';
@@ -8,25 +8,20 @@ import { Types } from 'mongoose';
 
 export async function GET() {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId } = auth();
 
-        if (!session) {
+        if (!userId) {
             return NextResponse.json(
                 { success: false, error: { message: 'Authentication required', code: 'UNAUTHORIZED' } },
                 { status: 401 }
             );
         }
 
-        if (session.user.role !== 'trainer') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Trainers only', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
+        
 
         await connectDB();
 
-        const trainerId = new Types.ObjectId(session.user.id);
+        const trainerId = userId;
         const now = new Date();
 
         // ── Step 1: Lazy unlock ───────────────────────────────────────────────
@@ -144,3 +139,4 @@ export async function GET() {
         );
     }
 }
+
