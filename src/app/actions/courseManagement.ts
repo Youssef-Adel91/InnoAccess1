@@ -80,7 +80,7 @@ export async function createCourse(data: {
             title: data.title,
             description: data.description,
             categoryId: new Types.ObjectId(data.categoryId),
-            trainerId: new Types.ObjectId(userId),
+            trainerId: userId,
             isFree: data.isFree,
             price: data.isFree ? 0 : (data.price || 0),
             originalPrice: data.isFree ? undefined : (data.originalPrice || undefined),
@@ -612,7 +612,7 @@ export async function saveYouTubeLesson(data: {
             duration: 0,          // YouTube video duration not available without YouTube API
             order: data.videoData.order,
             status: 'approved',   // YouTube videos auto-approved (no transcoding needed)
-            uploadedBy: new Types.ObjectId(userId),
+            uploadedBy: userId,
             uploadedAt: new Date(),
             isFreePreview: data.videoData.isFreePreview ?? false,
         };

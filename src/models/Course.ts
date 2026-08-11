@@ -50,7 +50,7 @@ export interface IVideo {
     order: number;
     status: VideoStatus;         // Approval status
     rejectionReason?: string;    // Admin feedback if rejected
-    uploadedBy: Types.ObjectId;  // Trainer who uploaded
+    uploadedBy: string;  // Trainer who uploaded
     uploadedAt: Date;
     isFreePreview: boolean;      // Can non-enrolled students watch this? (for paid courses)
 }
@@ -73,7 +73,7 @@ export interface ICourse extends Document {
     title: string;
     description: string;
     categoryId: Types.ObjectId; // Reference to Category
-    trainerId: Types.ObjectId;
+    trainerId: string;
     isFree: boolean; // Is entire course free?
     price: number; // Required if not free (in cents)
     originalPrice?: number; // Original price before discount (in cents)
@@ -145,7 +145,7 @@ const VideoSchema = new Schema<IVideo>({
         type: String,
     },
     uploadedBy: {
-        type: Schema.Types.ObjectId,
+        type: String,
         ref: 'User',
         required: [true, 'Uploader ID is required'],
     },

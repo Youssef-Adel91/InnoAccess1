@@ -150,7 +150,7 @@ export async function saveLessonVideo(data: {
             videoType: VideoType.UPLOAD,
             url: cdnUrl,
             status,
-            uploadedBy: new Types.ObjectId(userId),
+            uploadedBy: userId,
             uploadedAt: new Date(),
             isFreePreview: videoData.isFreePreview || false,
         };
