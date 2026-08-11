@@ -1,7 +1,6 @@
 'use server';
 
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
 import crypto from 'crypto';
 import { VideoStatus, VideoType } from '@/models/Course';
 import { Types } from 'mongoose';
@@ -12,10 +11,11 @@ import { Types } from 'mongoose';
  */
 export async function generateBunnyUploadSignature(videoTitle: string) {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId, sessionClaims } = auth();
+        const role = sessionClaims?.publicMetadata?.role as string;
 
         // Only trainers and admins can upload videos
-        if (!session || !['trainer', 'admin'].includes(session.user.role)) {
+        if (!userId || !['trainer', 'admin'].includes(role)) {
             throw new Error('Unauthorized - only trainers and admins can upload videos');
         }
 
@@ -103,9 +103,10 @@ export async function saveLessonVideo(data: {
     };
 }) {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId, sessionClaims } = auth();
+        const role = sessionClaims?.publicMetadata?.role as string;
 
-        if (!session || !['trainer', 'admin'].includes(session.user.role)) {
+        if (!userId || !['trainer', 'admin'].includes(role)) {
             throw new Error('Unauthorized');
         }
 
@@ -125,14 +126,14 @@ export async function saveLessonVideo(data: {
 
         // Verify user has permission to add videos to this course
         if (
-            session.user.role === 'trainer' &&
-            course.trainerId.toString() !== session.user.id
+            role === 'trainer' &&
+            course.trainerId.toString() !== userId
         ) {
             throw new Error('You can only add videos to your own courses');
         }
 
         // Auto-approve if uploader is admin, otherwise set to pending
-        const status: VideoStatus = session.user.role === 'admin' ? VideoStatus.APPROVED : VideoStatus.PENDING;
+        const status: VideoStatus = role === 'admin' ? VideoStatus.APPROVED : VideoStatus.PENDING;
 
         // Generate CDN URL
         const cdnHostname = process.env.BUNNY_CDN_HOSTNAME!;
@@ -144,7 +145,7 @@ export async function saveLessonVideo(data: {
             videoType: VideoType.UPLOAD,
             url: cdnUrl,
             status,
-            uploadedBy: new Types.ObjectId(session.user.id),
+            uploadedBy: new Types.ObjectId(userId),
             uploadedAt: new Date(),
             isFreePreview: videoData.isFreePreview || false,
         };
@@ -188,9 +189,10 @@ export async function updateVideoStatus(data: {
     rejectionReason?: string;
 }) {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId, sessionClaims } = auth();
+        const role = sessionClaims?.publicMetadata?.role as string;
 
-        if (!session || session.user.role !== 'admin') {
+        if (!userId || role !== 'admin') {
             throw new Error('Unauthorized - admin access required');
         }
 

@@ -1,8 +1,8 @@
 'use server';
 
-import { put } from '@vercel/blob';
-import { getServerSession } from 'next-auth';
+import { auth } from '@clerk/nextjs/server';
 import { authOptions } from '@/lib/auth';
+import { put } from '@vercel/blob';
 
 /**
  * Upload CV file to Vercel Blob (Server-side only for security)
@@ -10,9 +10,10 @@ import { authOptions } from '@/lib/auth';
  */
 export async function uploadTrainerCV(formData: FormData) {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId, sessionClaims } = auth();
+        const role = sessionClaims?.publicMetadata?.role as string;
 
-        if (!session || session.user.role !== 'user') {
+        if (!userId || role !== 'user') {
             throw new Error('Unauthorized - only users can upload CVs');
         }
 

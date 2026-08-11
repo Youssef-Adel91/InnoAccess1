@@ -1,7 +1,7 @@
 'use server';
 
 import { put } from '@vercel/blob';
-import { getServerSession } from 'next-auth';
+import { auth } from '@clerk/nextjs/server';
 import { authOptions } from '@/lib/auth';
 
 /**
@@ -10,9 +10,10 @@ import { authOptions } from '@/lib/auth';
  */
 export async function uploadCourseThumbnail(formData: FormData) {
     try {
-        const session = await getServerSession(authOptions);
+        const { userId, sessionClaims } = auth();
+        const role = sessionClaims?.publicMetadata?.role as string;
 
-        if (!session || !['trainer', 'company', 'admin'].includes(session.user.role)) {
+        if (!userId || !['trainer', 'company', 'admin'].includes(role)) {
             throw new Error('Unauthorized - only trainers or companies can upload thumbnails');
         }
 
