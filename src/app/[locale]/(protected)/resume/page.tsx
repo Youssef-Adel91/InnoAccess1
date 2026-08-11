@@ -276,7 +276,7 @@ function ResumeCard({ resume, onDelete, onSetDefault }: ResumeCardProps) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function MyResumesPage() {
-    const { isLoaded, isSignedIn } = useUser();
+    const { user, isLoaded, isSignedIn } = useUser();
     const router     = useRouter();
 
     const [resumes,     setResumes]     = useState<ResumeListItem[]>([]);

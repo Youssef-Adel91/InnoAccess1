@@ -23,7 +23,7 @@ type PaymentTab = 'paymob' | 'manual';
 export default function CheckoutPage() {
     const params = useParams();
     const router = useRouter();
-    const { isSignedIn, isLoaded } = useUser();
+    const { user, isSignedIn, isLoaded } = useUser();
 
     // In Next.js 15, params may be a Promise
     const [courseId, setCourseId] = useState<string>('');

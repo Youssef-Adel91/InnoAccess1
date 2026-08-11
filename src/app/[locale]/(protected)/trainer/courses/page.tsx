@@ -32,7 +32,7 @@ interface Course {
 }
 
 export default function TrainerDashboard() {
-    const { isLoaded, isSignedIn } = useUser();
+    const { user, isLoaded, isSignedIn } = useUser();
     const router = useRouter();
     const [courses, setCourses] = useState<Course[]>([]);
     const [loading, setLoading] = useState(true);

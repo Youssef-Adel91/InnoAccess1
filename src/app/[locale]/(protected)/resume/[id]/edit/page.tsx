@@ -70,7 +70,7 @@ function StepRenderer({ step }: { step: number }) {
 export default function ResumeEditPage() {
     const params      = useParams<{ id: string }>();
     const router      = useRouter();
-    const { isLoaded, isSignedIn } = useUser();
+    const { user, isLoaded, isSignedIn } = useUser();
     const resumeId    = params.id;
 
     const { loadDraft, resetDraft, draft, currentStep } = useResumeStore();
