@@ -1,6 +1,6 @@
 'use server';
 
-import { auth } from '@clerk/nextjs/server';
+import { currentUser } from '@clerk/nextjs/server';
 import crypto from 'crypto';
 import { VideoStatus, VideoType } from '@/models/Course';
 import { Types } from 'mongoose';
@@ -11,11 +11,13 @@ import { Types } from 'mongoose';
  */
 export async function generateBunnyUploadSignature(videoTitle: string) {
     try {
-        const { userId, sessionClaims } = auth();
-        const role = sessionClaims?.publicMetadata?.role as string;
+        const user = await currentUser();
+        const email = user?.emailAddresses[0]?.emailAddress || '';
+        const role = ((user?.publicMetadata?.role as string) || '').toLowerCase();
+        const isSuperAdmin = email === 'youssef.adel.shehata1@gmail.com';
 
         // Only trainers and admins can upload videos
-        if (!userId || !['trainer', 'admin'].includes(role)) {
+        if (!user || (!isSuperAdmin && !['trainer', 'admin'].includes(role))) {
             throw new Error('Unauthorized - only trainers and admins can upload videos');
         }
 
@@ -103,10 +105,13 @@ export async function saveLessonVideo(data: {
     };
 }) {
     try {
-        const { userId, sessionClaims } = auth();
-        const role = sessionClaims?.publicMetadata?.role as string;
+        const user = await currentUser();
+        const email = user?.emailAddresses[0]?.emailAddress || '';
+        const role = ((user?.publicMetadata?.role as string) || '').toLowerCase();
+        const isSuperAdmin = email === 'youssef.adel.shehata1@gmail.com';
+        const userId = user?.id;
 
-        if (!userId || !['trainer', 'admin'].includes(role)) {
+        if (!user || (!isSuperAdmin && !['trainer', 'admin'].includes(role))) {
             throw new Error('Unauthorized');
         }
 
@@ -189,10 +194,12 @@ export async function updateVideoStatus(data: {
     rejectionReason?: string;
 }) {
     try {
-        const { userId, sessionClaims } = auth();
-        const role = sessionClaims?.publicMetadata?.role as string;
+        const user = await currentUser();
+        const email = user?.emailAddresses[0]?.emailAddress || '';
+        const role = ((user?.publicMetadata?.role as string) || '').toLowerCase();
+        const isSuperAdmin = email === 'youssef.adel.shehata1@gmail.com';
 
-        if (!userId || role !== 'admin') {
+        if (!user || (!isSuperAdmin && role !== 'admin')) {
             throw new Error('Unauthorized - admin access required');
         }
 

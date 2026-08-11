@@ -1,7 +1,7 @@
 'use server';
 
 import { put } from '@vercel/blob';
-import { auth } from '@clerk/nextjs/server';
+import { currentUser } from '@clerk/nextjs/server';
 import { authOptions } from '@/lib/auth';
 
 /**
@@ -10,10 +10,12 @@ import { authOptions } from '@/lib/auth';
  */
 export async function uploadCourseThumbnail(formData: FormData) {
     try {
-        const { userId, sessionClaims } = auth();
-        const role = sessionClaims?.publicMetadata?.role as string;
+        const user = await currentUser();
+        const email = user?.emailAddresses[0]?.emailAddress || '';
+        const role = ((user?.publicMetadata?.role as string) || '').toLowerCase();
+        const isSuperAdmin = email === 'youssef.adel.shehata1@gmail.com';
 
-        if (!userId || !['trainer', 'company', 'admin'].includes(role)) {
+        if (!user || (!isSuperAdmin && !['trainer', 'company', 'admin'].includes(role))) {
             throw new Error('Unauthorized - only trainers or companies can upload thumbnails');
         }
 
