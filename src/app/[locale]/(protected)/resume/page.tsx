@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { useUser } from '@clerk/nextjs';
 import Link from 'next/link';
 import {
     Plus, FileText, Trash2, Star, StarOff, Clock,
@@ -276,7 +276,7 @@ function ResumeCard({ resume, onDelete, onSetDefault }: ResumeCardProps) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function MyResumesPage() {
-    const { status } = useSession();
+    const { isLoaded, isSignedIn } = useUser();
     const router     = useRouter();
 
     const [resumes,     setResumes]     = useState<ResumeListItem[]>([]);
@@ -289,7 +289,7 @@ export default function MyResumesPage() {
 
     // ── Auth guard ─────────────────────────────────────────────────────────────
     useEffect(() => {
-        if (status === 'unauthenticated') router.push('/auth/signin');
+        if ((isLoaded && !isSignedIn)) router.push('/auth/signin');
     }, [status, router]);
 
     // ── Fetch resumes ──────────────────────────────────────────────────────────

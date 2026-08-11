@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useSession } from 'next-auth/react';
+import { useUser } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getCreatorCourses } from '@/app/actions/courseManagement';
@@ -25,20 +25,20 @@ interface Course {
 }
 
 export default function CompanyCoursesDashboard() {
-    const { data: session, status } = useSession();
+    const { user, isLoaded, isSignedIn } = useUser();
     const router = useRouter();
     const [courses, setCourses] = useState<Course[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (status === 'loading') return;
-        if (!session || session.user.role !== 'company') router.push('/');
-    }, [session, status, router]);
+        if (!isLoaded) return;
+        if (!isSignedIn || (user?.publicMetadata?.role as string) !== 'company') router.push('/');
+    }, [isLoaded, isSignedIn, router, user]);
 
     useEffect(() => {
-        if (session?.user.role === 'company') fetchCourses();
-    }, [session]);
+        if ((user?.publicMetadata?.role as string) === 'company') fetchCourses();
+    }, [isLoaded, isSignedIn, user]);
 
     const fetchCourses = async () => {
         setLoading(true);
@@ -74,7 +74,7 @@ export default function CompanyCoursesDashboard() {
         lessons: courses.reduce((s, c) => s + c.modules.reduce((ms: number, m: any) => ms + (m.videos?.length || 0), 0), 0),
     };
 
-    if (status === 'loading' || loading) {
+    if (!isLoaded || loading) {
         return (
             <div className="min-h-screen flex items-center justify-center">
                 <div className="text-center">
@@ -85,7 +85,7 @@ export default function CompanyCoursesDashboard() {
         );
     }
 
-    if (!session || session.user.role !== 'company') return null;
+    if (!isSignedIn || (user?.publicMetadata?.role as string) !== 'company') return null;
 
     return (
         <div className="min-h-screen bg-gray-50 py-8">

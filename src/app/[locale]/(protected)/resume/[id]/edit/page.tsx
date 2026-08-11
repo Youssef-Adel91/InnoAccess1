@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { useUser } from '@clerk/nextjs';
 import { useResumeStore } from '@/store/useResumeStore';
 import { ResumeBuilderLayout } from '@/components/resume/ResumeBuilderLayout';
 import { PersonalInfoStep } from '@/components/resume/steps/PersonalInfoStep';
@@ -70,7 +70,7 @@ function StepRenderer({ step }: { step: number }) {
 export default function ResumeEditPage() {
     const params      = useParams<{ id: string }>();
     const router      = useRouter();
-    const { status }  = useSession();
+    const { isLoaded, isSignedIn } = useUser();
     const resumeId    = params.id;
 
     const { loadDraft, resetDraft, draft, currentStep } = useResumeStore();
@@ -80,11 +80,11 @@ export default function ResumeEditPage() {
 
     // ── Fetch + hydrate ────────────────────────────────────────────────────────
     useEffect(() => {
-        if (status === 'unauthenticated') {
+        if ((isLoaded && !isSignedIn)) {
             router.push('/auth/signin');
             return;
         }
-        if (status !== 'authenticated') return;
+        if ((isLoaded && !isSignedIn)) return;
 
         async function fetchAndHydrate() {
             try {

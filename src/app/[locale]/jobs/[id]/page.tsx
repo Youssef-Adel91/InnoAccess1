@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { useUser } from '@clerk/nextjs';
 import Link from 'next/link';
 import { MapPin, Briefcase, DollarSign, Clock, Building2, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -35,7 +35,7 @@ interface Job {
 
 export default function JobDetailsPage() {
     const params = useParams();
-    const { data: session } = useSession();
+    const { user, isLoaded, isSignedIn } = useUser();
     const [job, setJob] = useState<Job | null>(null);
     const [loading, setLoading] = useState(true);
     const [applied, setApplied] = useState(false);
@@ -58,7 +58,7 @@ export default function JobDetailsPage() {
         }
 
         async function checkIfApplied() {
-            if (!session || session.user.role !== 'user') return;
+            if (!isSignedIn || (user?.publicMetadata?.role as string) !== 'user') return;
 
             try {
                 const response = await fetch('/api/user/applications');
@@ -80,7 +80,7 @@ export default function JobDetailsPage() {
     }, [params.id, session]);
 
     const handleApply = () => {
-        if (!session) {
+        if (!isSignedIn) {
             window.location.href = '/auth/signin';
             return;
         }
@@ -203,7 +203,7 @@ export default function JobDetailsPage() {
                                     onClick={handleApply}
                                     size="lg"
                                     variant="primary"
-                                    disabled={!session || session.user.role !== 'user' || applied}
+                                    disabled={!isSignedIn || (user?.publicMetadata?.role as string) !== 'user' || applied}
                                 >
                                     Apply Now
                                 </Button>
@@ -256,7 +256,7 @@ export default function JobDetailsPage() {
                 {/* Apply Section */}
                 {!applied && (
                     <div className="mt-6 bg-blue-50 rounded-lg border border-blue-200 p-6 text-center">
-                        {!session ? (
+                        {!isSignedIn ? (
                             <>
                                 <p className="text-gray-700 mb-4">
                                     Sign in to apply for this job
@@ -265,7 +265,7 @@ export default function JobDetailsPage() {
                                     <Button size="lg">Sign In</Button>
                                 </Link>
                             </>
-                        ) : session.user.role !== 'user' ? (
+                        ) : (user?.publicMetadata?.role as string) !== 'user' ? (
                             <p className="text-gray-700">
                                 Only job seekers can apply for jobs
                             </p>

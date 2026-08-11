@@ -105,7 +105,7 @@ export default function TrainerDashboard() {
         totalLessons: courses.reduce((sum, c) => sum + c.modules.reduce((ms, m) => ms + (m.videos?.length || 0), 0), 0),
     };
 
-    if (status === 'loading' || loading) {
+    if (!isLoaded || loading) {
         return (
             <div className="min-h-screen flex items-center justify-center">
                 <div className="text-center">
@@ -116,7 +116,7 @@ export default function TrainerDashboard() {
         );
     }
 
-    if (!session || session.user.role !== 'trainer') {
+    if (!isSignedIn || (user?.publicMetadata?.role as string) !== 'trainer') {
         return null;
     }
 

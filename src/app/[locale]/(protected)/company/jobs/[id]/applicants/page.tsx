@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useSession } from 'next-auth/react';
+import { useUser } from '@clerk/nextjs';
 import { redirect, useParams } from 'next/navigation';
 import { FileText, CheckCircle, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -22,7 +22,7 @@ interface Applicant {
 }
 
 export default function ApplicantsPage() {
-    const { data: session, status } = useSession();
+    const { user, isLoaded, isSignedIn } = useUser();
     const params = useParams();
     const jobId = params.id as string;
 
@@ -32,11 +32,11 @@ export default function ApplicantsPage() {
     const [sortBy, setSortBy] = useState<'newest' | 'oldest'>('newest');
 
     useEffect(() => {
-        if (status === 'unauthenticated' || (session && session.user.role !== 'company')) {
+        if ((isLoaded && !isSignedIn) || (session && (user?.publicMetadata?.role as string) !== 'company')) {
             redirect('/dashboard');
         }
 
-        if (status === 'authenticated' && session.user.role === 'company') {
+        if (status === 'authenticated' && (user?.publicMetadata?.role as string) === 'company') {
             fetchApplicants();
         }
     }, [status, session, jobId]);

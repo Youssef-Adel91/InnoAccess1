@@ -1,26 +1,26 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useSession } from 'next-auth/react';
+import { useUser } from '@clerk/nextjs';
 import { redirect } from 'next/navigation';
 import JobPostForm from '@/components/company/JobPostForm';
 
 export default function NewJobPage() {
-    const { data: session, status } = useSession();
+    const { user, isLoaded, isSignedIn } = useUser();
 
     useEffect(() => {
-        if (status === 'unauthenticated' || (session && session.user.role !== 'company')) {
+        if ((isLoaded && !isSignedIn) || (session && (user?.publicMetadata?.role as string) !== 'company')) {
             redirect('/dashboard');
         }
 
         // Redirect if company not approved
-        if (session && session.user.role === 'company' && !session.user.isApproved) {
+        if (session && (user?.publicMetadata?.role as string) === 'company' && !isSignedIn.user.isApproved) {
             alert('Your company account is pending admin approval.');
             redirect('/dashboard');
         }
     }, [status, session]);
 
-    if (status === 'loading') {
+    if (!isLoaded) {
         return (
             <div className="min-h-screen bg-gray-50 flex items-center justify-center">
                 <div className="text-center">

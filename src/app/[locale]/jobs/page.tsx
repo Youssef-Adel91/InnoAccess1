@@ -1,6 +1,6 @@
 'use client';
 
-import { useSession } from 'next-auth/react';
+import { useUser } from '@clerk/nextjs';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -32,7 +32,7 @@ interface CompanyJob {
 }
 
 export default function JobsPage() {
-    const { data: session } = useSession();
+    const { user, isLoaded, isSignedIn } = useUser();
     const router = useRouter();
     const [jobs, setJobs] = useState<Job[]>([]);
     const [companyJobs, setCompanyJobs] = useState<CompanyJob[]>([]);
@@ -40,7 +40,7 @@ export default function JobsPage() {
     const [filters, setFilters] = useState({ search: '', location: 'all', type: 'all' });
     const t = useTranslations('Jobs');
 
-    const isCompany = session?.user?.role === 'company';
+    const isCompany = (user?.publicMetadata?.role as string) === 'company';
 
     useEffect(() => {
         fetchJobs();

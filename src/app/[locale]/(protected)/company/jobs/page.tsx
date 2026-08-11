@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useSession } from 'next-auth/react';
+import { useUser } from '@clerk/nextjs';
 import { redirect, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -19,7 +19,7 @@ interface Job {
 }
 
 export default function CompanyJobsPage() {
-    const { data: session, status } = useSession();
+    const { user, isLoaded, isSignedIn } = useUser();
     const router = useRouter();
     const [jobs, setJobs] = useState<Job[]>([]);
     const [loading, setLoading] = useState(true);
@@ -35,11 +35,11 @@ export default function CompanyJobsPage() {
     }, []);
 
     useEffect(() => {
-        if (status === 'unauthenticated' || (session && session.user.role !== 'company')) {
+        if ((isLoaded && !isSignedIn) || (session && (user?.publicMetadata?.role as string) !== 'company')) {
             redirect('/dashboard');
         }
 
-        if (status === 'authenticated' && session.user.role === 'company') {
+        if (status === 'authenticated' && (user?.publicMetadata?.role as string) === 'company') {
             fetchJobs();
         }
     }, [status, session, filter]);

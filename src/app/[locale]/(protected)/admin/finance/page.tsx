@@ -360,7 +360,7 @@ export default function AdminFinancePage() {
     };
 
     // ── Loading state ──────────────────────────────────────────────────────────
-    if (status === 'loading' || loading) {
+    if (!isLoaded || loading) {
         return (
             <main id="main-content" className="min-h-screen bg-gray-50 flex items-center justify-center">
                 <div className="text-center">

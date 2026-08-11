@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useSession } from 'next-auth/react';
+import { useUser } from '@clerk/nextjs';
 import { useRouter, useParams } from 'next/navigation';
 import { getCourseForManagement, addModule, publishCourse, deleteModule, deleteVideo, updateModule } from '@/app/actions/courseManagement';
 import { saveLessonVideo } from '@/app/actions/bunnyUpload';
@@ -60,7 +60,7 @@ interface VideoLesson {
 }
 
 export default function ManageCoursePage() {
-    const { data: session, status } = useSession();
+    const { user, isLoaded, isSignedIn } = useUser();
     const router = useRouter();
     const params = useParams();
     const courseId = params.id as string;
@@ -84,15 +84,15 @@ export default function ManageCoursePage() {
 
     // Check authorization — both trainer and company can manage their courses
     useEffect(() => {
-        if (status === 'loading') return;
-        if (!session || !['trainer', 'company'].includes(session.user.role)) {
+        if (!isLoaded) return;
+        if (!isSignedIn || !['trainer', 'company'].includes((user?.publicMetadata?.role as string))) {
             router.push('/');
         }
-    }, [session, status, router]);
+    }, [isLoaded, isSignedIn, router, user]);
 
     // Fetch course — allowed for trainer and company
     useEffect(() => {
-        if (session?.user.role === 'trainer' || session?.user.role === 'company') {
+        if ((user?.publicMetadata?.role as string) === 'trainer' || (user?.publicMetadata?.role as string) === 'company') {
             fetchCourse();
         }
     }, [session, courseId]);
@@ -326,7 +326,7 @@ export default function ManageCoursePage() {
         }
     };
 
-    if (status === 'loading' || loading) {
+    if (!isLoaded || loading) {
         return (
             <div className="min-h-screen flex items-center justify-center">
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
@@ -334,7 +334,7 @@ export default function ManageCoursePage() {
         );
     }
 
-    if (!session || !['trainer', 'company'].includes(session.user.role) || !course) {
+    if (!isSignedIn || !['trainer', 'company'].includes((user?.publicMetadata?.role as string)) || !course) {
         return null;
     }
 

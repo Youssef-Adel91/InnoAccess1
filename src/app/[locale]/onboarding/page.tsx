@@ -76,7 +76,7 @@ export default function OnboardingPage() {
         try {
             await setUserRole(selectedRole);
             await user?.reload();
-            await session?.getToken({ skipCache: true });
+            await isSignedIn?.getToken({ skipCache: true });
 
             const targetPath =
                 selectedRole === 'student' ? '/dashboard' : `/${selectedRole}`;

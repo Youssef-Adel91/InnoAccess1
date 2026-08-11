@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useSession } from 'next-auth/react';
+import { useUser } from '@clerk/nextjs';
 import { redirect, useParams } from 'next/navigation';
 import JobPostForm from '@/components/company/JobPostForm';
 
 export default function EditJobPage() {
-    const { data: session, status } = useSession();
+    const { user, isLoaded, isSignedIn } = useUser();
     const params = useParams();
     const jobId = params.id as string;
 
@@ -14,11 +14,11 @@ export default function EditJobPage() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        if (status === 'unauthenticated' || (session && session.user.role !== 'company')) {
+        if ((isLoaded && !isSignedIn) || (session && (user?.publicMetadata?.role as string) !== 'company')) {
             redirect('/dashboard');
         }
 
-        if (status === 'authenticated' && session.user.role === 'company') {
+        if (status === 'authenticated' && (user?.publicMetadata?.role as string) === 'company') {
             fetchJobData();
         }
     }, [status, session, jobId]);

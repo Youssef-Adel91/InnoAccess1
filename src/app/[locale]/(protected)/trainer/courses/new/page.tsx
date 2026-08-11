@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useSession } from 'next-auth/react';
+import { useUser } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import { createCourse, getAllCategories } from '@/app/actions/courseManagement';
 import { uploadCourseThumbnail } from '@/app/actions/uploadCourseThumbnail';
@@ -16,7 +16,7 @@ interface Category {
 }
 
 export default function CreateCoursePage() {
-    const { data: session, status } = useSession();
+    const { user, isLoaded, isSignedIn } = useUser();
     const router = useRouter();
 
     const [categories, setCategories] = useState<Category[]>([]);
@@ -52,11 +52,11 @@ export default function CreateCoursePage() {
 
     // Check authorization
     useEffect(() => {
-        if (status === 'loading') return;
-        if (!session || session.user.role !== 'trainer') {
+        if (!isLoaded) return;
+        if (!isSignedIn || (user?.publicMetadata?.role as string) !== 'trainer') {
             router.push('/');
         }
-    }, [session, status, router]);
+    }, [isLoaded, isSignedIn, router, user]);
 
     // Fetch categories
     useEffect(() => {
@@ -146,7 +146,7 @@ export default function CreateCoursePage() {
         }
     };
 
-    if (status === 'loading') {
+    if (!isLoaded) {
         return (
             <div className="min-h-screen flex items-center justify-center">
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
@@ -154,7 +154,7 @@ export default function CreateCoursePage() {
         );
     }
 
-    if (!session || session.user.role !== 'trainer') {
+    if (!isSignedIn || (user?.publicMetadata?.role as string) !== 'trainer') {
         return null;
     }
 
