@@ -74,12 +74,16 @@ export default function OnboardingPage() {
         setError('');
 
         try {
-            await setUserRole(selectedRole);
+            await setUserRole(selectedRole === 'trainer' ? 'pending_trainer' : selectedRole);
             await user?.reload();
             await session?.getToken({ skipCache: true });
 
             const targetPath =
-                selectedRole === 'student' ? '/dashboard' : `/${selectedRole}`;
+                selectedRole === 'student'
+                    ? '/dashboard'
+                    : selectedRole === 'trainer'
+                    ? '/trainer/apply'
+                    : `/${selectedRole}`;
             router.refresh();
             router.push(targetPath);
         } catch {

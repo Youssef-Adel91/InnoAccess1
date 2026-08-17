@@ -31,6 +31,7 @@ const isPublicRoute = createRouteMatcher([
 ]);
 
 const isOnboardingRoute = createRouteMatcher(['/:locale/onboarding']);
+const isTrainerApplyRoute = createRouteMatcher(['/:locale/trainer/apply', '/:locale/trainer/pending']);
 const isAuthRoute = createRouteMatcher([
     '/:locale/auth/login(.*)',
     '/:locale/auth/register(.*)',
@@ -89,12 +90,27 @@ export default clerkMiddleware(async (auth, req: NextRequest) => {
         return attachRefCookie(NextResponse.redirect(onboardingUrl));
     }
 
+    // 2b. pending_trainer can only access /trainer/apply and /trainer/pending
+    if (
+        userId &&
+        userRole === 'pending_trainer' &&
+        !isTrainerApplyRoute(req) &&
+        !isOnboardingRoute(req) &&
+        !isAuthRoute(req) &&
+        !path.startsWith('/api')
+    ) {
+        const applyUrl = new URL(`/${locale}/trainer/apply`, req.url);
+        return attachRefCookie(NextResponse.redirect(applyUrl));
+    }
+
     // 3. If logged in WITH a role and trying to visit /onboarding OR an auth route,
     //    redirect them directly to their specific role dashboard
     if (userId && userRole && (isOnboardingRoute(req) || isAuthRoute(req))) {
         const destination =
             userRole === 'student'
                 ? `/${locale}/dashboard`
+                : userRole === 'pending_trainer'
+                ? `/${locale}/trainer/apply`
                 : `/${locale}/${userRole}`;
         return attachRefCookie(NextResponse.redirect(new URL(destination, req.url)));
     }

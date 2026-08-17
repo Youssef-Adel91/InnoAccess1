@@ -1,6 +1,6 @@
 'use server';
 
-import { currentUser } from '@clerk/nextjs/server';
+import { currentUser, clerkClient } from '@clerk/nextjs/server';
 import { connectDB } from '@/lib/db';
 import TrainerProfile, { TrainerStatus } from '@/models/TrainerProfile';
 import User from '@/models/User';
@@ -196,9 +196,28 @@ export async function approveTrainer(profileId: string) {
         profile.rejectionReason = undefined;
         await profile.save();
 
-        await User.findByIdAndUpdate(profile.userId, {
+        const mongoUser = await User.findByIdAndUpdate(profile.userId, {
             role: 'trainer',
-        });
+        }).lean();
+
+        // Sync role to Clerk so the middleware grants /trainer access immediately
+        if (mongoUser?.email) {
+            try {
+                const clerk = await clerkClient();
+                const clerkUsers = await clerk.users.getUserList({
+                    emailAddress: [mongoUser.email],
+                    limit: 1,
+                });
+                if (clerkUsers.data.length > 0) {
+                    await clerk.users.updateUserMetadata(clerkUsers.data[0].id, {
+                        publicMetadata: { role: 'trainer' },
+                    });
+                    console.log('✅ Clerk role synced to trainer for:', mongoUser.email);
+                }
+            } catch (clerkErr) {
+                console.error('⚠️ Failed to sync role to Clerk (continuing):', clerkErr);
+            }
+        }
 
         console.log('✅ Trainer approved:', profile.userId);
 
