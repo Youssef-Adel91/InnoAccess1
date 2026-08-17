@@ -22,6 +22,7 @@ async function getMongoUserFromClerk(clerkUser: any) {
             name: `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim() || 'Student',
             email,
             role: 'user',
+            authProvider: 'google', // Clerk users authenticate via OAuth — password not required
         });
     }
 
