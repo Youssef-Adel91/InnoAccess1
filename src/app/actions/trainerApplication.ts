@@ -19,6 +19,7 @@ async function getMongoUserFromClerk(clerkUser: any) {
 
     if (!user) {
         user = await User.create({
+            _id: new Types.ObjectId().toString(),
             name: `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim() || 'Student',
             email,
             role: 'user',
