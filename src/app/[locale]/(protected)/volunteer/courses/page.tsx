@@ -277,39 +277,46 @@ export default function VolunteerCoursesPage() {
                             </button>
                         )}
                     </div>
-                ) : affiliateCodeError ? (
-                    <div className="text-center py-16 bg-white rounded-2xl border border-red-200">
-                        <p className="text-red-600 font-medium">Failed to load your affiliate code.</p>
-                        <button
-                            type="button"
-                            onClick={fetchAffiliateCode}
-                            className="mt-4 px-4 py-2 text-sm bg-red-50 text-red-700 rounded-lg hover:bg-red-100 transition-colors"
-                        >
-                            Retry
-                        </button>
-                    </div>
                 ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                        {filteredCourses.map((course) => (
-                            affiliateCode ? (
-                                <AffiliateCourseCard
-                                    key={course._id}
-                                    course={course}
-                                    affiliateCode={affiliateCode}
-                                    commissionRate={currentTier.rate}
-                                    tierLabel={currentTier.label}
-                                    tierName={currentTier.name}
-                                />
-                            ) : (
-                                // Skeleton while affiliate code loads
-                                <div
-                                    key={course._id}
-                                    className="bg-white rounded-2xl border border-gray-200 h-72 animate-pulse"
-                                    aria-hidden="true"
-                                />
-                            )
-                        ))}
-                    </div>
+                    <>
+                        {/* Affiliate code error — shown as an inline warning, not a page-blocker */}
+                        {affiliateCodeError && (
+                            <div className="mb-4 flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+                                <p className="text-sm font-medium text-red-700">
+                                    Failed to load your affiliate code. Copy links will be unavailable until it loads.
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={fetchAffiliateCode}
+                                    className="shrink-0 rounded-lg bg-red-100 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                                >
+                                    Retry
+                                </button>
+                            </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                            {filteredCourses.map((course) => (
+                                affiliateCode ? (
+                                    <AffiliateCourseCard
+                                        key={course._id}
+                                        course={course}
+                                        affiliateCode={affiliateCode}
+                                        commissionRate={currentTier.rate}
+                                        tierLabel={currentTier.label}
+                                        tierName={currentTier.name}
+                                    />
+                                ) : (
+                                    // Skeleton while affiliate code loads (or on error)
+                                    <div
+                                        key={course._id}
+                                        className="bg-white rounded-2xl border border-gray-200 h-72 animate-pulse"
+                                        aria-hidden="true"
+                                    />
+                                )
+                            ))}
+                        </div>
+                    </>
                 )}
             </div>
         </main>

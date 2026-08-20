@@ -154,16 +154,32 @@ export default function CourseDetailPage() {
                 url: link,
             });
 
-            await navigator.clipboard.writeText(copyText);
+            // Modern Clipboard API (requires HTTPS or localhost)
+            try {
+                await navigator.clipboard.writeText(copyText);
+            } catch {
+                // Fallback for HTTP contexts or older browsers
+                const ta = document.createElement('textarea');
+                ta.value = copyText;
+                ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none;';
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            }
+
             setCopied(true);
             setTimeout(() => setCopied(false), 3000);
         } catch (err: any) {
             console.error('Failed to generate affiliate link:', err);
-            alert('Failed to generate affiliate link. Please try again.');
+            setError('Failed to generate affiliate link. Please try again.');
+            setTimeout(() => setError(null), 5000);
         } finally {
             setGeneratingAffiliate(false);
         }
     };
+
 
     const getTotalDuration = () => {
         if (!course) return 0;
