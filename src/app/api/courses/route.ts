@@ -7,6 +7,7 @@ import Course from '@/models/Course';
 import Category from '@/models/Category';
 import '@/models/User';
 import { authOptions } from '@/lib/auth';
+import { parsePagination, invalidPaginationResponse } from '@/lib/pagination';
 import { getViewer, courseAudienceRole } from '@/lib/viewer';
 import {
     PUBLISHED_COURSE_FILTER,
@@ -62,10 +63,11 @@ export async function GET(request: NextRequest) {
 
     // ── Parse and bound the query string ─────────────────────────────────
     const { searchParams } = new URL(request.url);
+    const pagination = parsePagination(searchParams, 12);
+    if (!pagination) return invalidPaginationResponse();
+    const { page, limit, skip } = pagination;
     const search = searchParams.get('search')?.trim().slice(0, 100) || '';
     const category = searchParams.get('category');
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '12', 10) || 12));
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
@@ -126,7 +128,7 @@ export async function GET(request: NextRequest) {
             const rows = await Course.aggregate([
                 { $match: query },
                 { $sort: { createdAt: -1 } },
-                { $skip: (page - 1) * limit },
+                { $skip: skip },
                 { $limit: limit },
                 { $project: PUBLIC_COURSE_LIST_PROJECTION },
             ]);

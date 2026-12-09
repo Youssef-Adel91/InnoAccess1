@@ -2,7 +2,8 @@
 
 import { Link } from '@/i18n/navigation';
 import { Facebook, Linkedin } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { useAuth } from '@clerk/nextjs';
 import { SOCIAL_LINKS } from '@/lib/constants';
 
 const WhatsAppIcon = (props: React.SVGProps<SVGSVGElement>) => (
@@ -24,13 +25,20 @@ interface FooterProps {
 
 export function Footer({ locale = 'en' }: FooterProps) {
     const t = useTranslations('Footer');
+    const currentLocale = useLocale();
+    const { isSignedIn } = useAuth();
+
+    // These two pages sit behind sign-in (anonymous visitors get a 404), so
+    // send signed-out visitors through the login page and back to the target.
+    const gated = (path: string) =>
+        isSignedIn ? path : `/auth/login?redirect_url=${encodeURIComponent(`/${currentLocale}${path}`)}`;
 
     const navigation = {
         platform: [
             { name: t('links.findJobs'),           href: '/jobs' },
             { name: t('links.browseCourses'),       href: '/courses' },
-            { name: t('links.postJob'),             href: '/company/jobs/new' },
-            { name: t('links.teachOnInnoAccess'),   href: '/join-trainer' },
+            { name: t('links.postJob'),             href: gated('/company/jobs/new') },
+            { name: t('links.teachOnInnoAccess'),   href: gated('/join-trainer') },
         ],
         company: [
             { name: t('links.aboutUs'), href: '/about' },

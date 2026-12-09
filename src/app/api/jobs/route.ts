@@ -5,6 +5,7 @@ import { connectDB } from '@/lib/db';
 import Job, { JobType, JobStatus } from '@/models/Job';
 import '@/models/User';
 import { authOptions } from '@/lib/auth';
+import { parsePagination, invalidPaginationResponse } from '@/lib/pagination';
 
 /**
  * Job Creation Schema
@@ -30,14 +31,16 @@ const createJobSchema = z.object({
  */
 export async function GET(request: NextRequest) {
     try {
+        const { searchParams } = new URL(request.url);
+        const pagination = parsePagination(searchParams, 10);
+        if (!pagination) return invalidPaginationResponse();
+        const { page, limit, skip } = pagination;
+
         await connectDB();
 
-        const { searchParams } = new URL(request.url);
         const search = searchParams.get('search');
         const location = searchParams.get('location');
         const type = searchParams.get('type');
-        const page = parseInt(searchParams.get('page') || '1');
-        const limit = parseInt(searchParams.get('limit') || '10');
 
         // Build query - only show published jobs to public
         const query: any = { status: JobStatus.PUBLISHED };
@@ -64,7 +67,7 @@ export async function GET(request: NextRequest) {
             .select('-applicants -__v')
             .populate('companyId', '_id name profile.companyName profile.companyLogo')
             .sort({ createdAt: -1 })
-            .skip((page - 1) * limit)
+            .skip(skip)
             .limit(limit)
             .lean();
 
