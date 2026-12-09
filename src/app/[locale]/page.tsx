@@ -1,10 +1,38 @@
 import Link from "next/link";
 import { Briefcase, GraduationCap, Eye, Zap, Shield, Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { useTranslations } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
+import { connectDB } from "@/lib/db";
+import Job, { JobStatus } from "@/models/Job";
+import Course from "@/models/Course";
+import User, { UserRole } from "@/models/User";
 
-export default function Home() {
-    const t = useTranslations("Landing");
+// Counts are cached for 5 minutes instead of hitting the DB on every visit.
+export const revalidate = 300;
+
+/** Real platform counts. Returns null if the DB is unreachable, so we show nothing rather than guess. */
+async function getPlatformCounts() {
+    try {
+        await connectDB();
+        const [jobs, courses, users, companies] = await Promise.all([
+            Job.countDocuments({ status: JobStatus.PUBLISHED, expiresAt: { $gt: new Date() } }),
+            // Same filter as the public course catalogue (api/courses).
+            Course.countDocuments({ status: "PUBLISHED", isPublished: true, isDeleted: { $ne: true } }),
+            User.countDocuments({}),
+            User.countDocuments({ role: UserRole.COMPANY, isApproved: true }),
+        ]);
+        return { jobs, courses, users, companies };
+    } catch (err) {
+        console.error("Homepage stats unavailable:", err);
+        return null;
+    }
+}
+
+export default async function Home() {
+    const t = await getTranslations("Landing");
+    const locale = await getLocale();
+    const counts = await getPlatformCounts();
+    const nf = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG");
     const features = [
         {
             icon: Eye,
@@ -38,12 +66,14 @@ export default function Home() {
         },
     ];
 
-    const stats = [
-        { value: "10,000+", label: t("stats.activeJobs") },
-        { value: "500+", label: t("stats.coursesAvailable") },
-        { value: "50,000+", label: t("stats.platformUsers") },
-        { value: "1,000+", label: t("stats.companies") },
-    ];
+    const stats = counts
+        ? [
+              { count: counts.jobs, label: t("stats.activeJobs"), empty: t("stats.noJobsYet") },
+              { count: counts.courses, label: t("stats.coursesAvailable"), empty: t("stats.noCoursesYet") },
+              { count: counts.users, label: t("stats.platformUsers"), empty: t("stats.noUsersYet") },
+              { count: counts.companies, label: t("stats.companies"), empty: t("stats.noCompaniesYet") },
+          ]
+        : [];
 
     return (
         <>
@@ -111,7 +141,8 @@ export default function Home() {
                 </div>
             </section>
 
-            {/* Stats Section */}
+            {/* Stats Section: real DB counts; hidden entirely if the DB can't be read */}
+            {stats.length > 0 && (
             <section className="bg-white py-12 sm:py-16" aria-labelledby="stats-heading">
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                     <h2 id="stats-heading" className="sr-only">{t("stats.heading")}</h2>
@@ -121,15 +152,22 @@ export default function Home() {
                                 key={index}
                                 className="text-center p-5 sm:p-6 rounded-2xl bg-blue-50 border border-blue-100 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300"
                             >
-                                <div className="text-3xl sm:text-4xl font-extrabold text-blue-600">
-                                    {stat.value}
-                                </div>
-                                <div className="mt-1.5 text-sm sm:text-base font-medium text-gray-600">{stat.label}</div>
+                                {stat.count > 0 ? (
+                                    <>
+                                        <div className="text-3xl sm:text-4xl font-extrabold text-blue-700">
+                                            {nf.format(stat.count)}
+                                        </div>
+                                        <div className="mt-1.5 text-sm sm:text-base font-medium text-gray-700">{stat.label}</div>
+                                    </>
+                                ) : (
+                                    <div className="text-base sm:text-lg font-semibold text-gray-700">{stat.empty}</div>
+                                )}
                             </div>
                         ))}
                     </div>
                 </div>
             </section>
+            )}
 
             {/* Features Section */}
             <section

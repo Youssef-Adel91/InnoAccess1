@@ -79,8 +79,12 @@
             "heading": "Platform Statistics",
             "activeJobs": "Active Jobs",
             "coursesAvailable": "Courses Available",
-            "platformUsers": "Platform Users",
-            "companies": "Companies"
+            "platformUsers": "Registered Users",
+            "companies": "Companies",
+            "noJobsYet": "Job listings coming soon",
+            "noCoursesYet": "Courses coming soon",
+            "noUsersYet": "Be our first member",
+            "noCompaniesYet": "Hiring partners coming soon"
         },
         "features": {
             "heading": "Built for Accessibility",

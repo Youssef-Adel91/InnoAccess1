@@ -79,8 +79,12 @@
             "heading": "إحصاءات المنصة",
             "activeJobs": "وظيفة نشطة",
             "coursesAvailable": "دورة متاحة",
-            "platformUsers": "مستخدم نشط",
-            "companies": "شركة"
+            "platformUsers": "مستخدم مسجّل",
+            "companies": "شركة",
+            "noJobsYet": "الوظائف قريبًا",
+            "noCoursesYet": "الدورات قريبًا",
+            "noUsersYet": "كن أول عضو معنا",
+            "noCompaniesYet": "شركاء التوظيف قريبًا"
         },
         "features": {
             "heading": "مبنية من أجل إمكانية الوصول",
