@@ -4,7 +4,7 @@ import { Types } from 'mongoose';
 import { connectDB } from '@/lib/db';
 import Course, { VideoStatus } from '@/models/Course';
 import User from '@/models/User';
-import Enrollment from '@/models/Enrollment';
+import { hasActiveEnrollment } from '@/lib/courseAccess';
 import { getViewer } from '@/lib/viewer';
 
 export const dynamic = 'force-dynamic';
@@ -16,9 +16,9 @@ const EMBED_TOKEN_TTL_SECONDS = 2 * 60 * 60;
  * GET /api/courses/[id]/content
  * Playable lesson content for one course.
  *
- * Auth: a signed-in Clerk user who is enrolled in the course, the course's own
- * trainer, or an admin (Clerk role admin). Everyone else gets
- * 401 (not signed in) or 403 (signed in, no access).
+ * Auth: an admin, the course's own trainer, or a student with an active enrollment
+ * (paid courses: enrollment backed by a COMPLETED order). Everyone else gets
+ * 401 (not signed in) or 403 (signed in, no access) and no lesson data at all.
  *
  * Bunny videos are returned as a ready embed link. When BUNNY_EMBED_TOKEN_KEY is
  * set (Bunny Stream > Security > Embed view token authentication), the link is
@@ -44,7 +44,7 @@ export async function GET(
 
         const course = (await Course.findOne({ _id: id, isDeleted: { $ne: true } })
             .select(
-                '_id title courseType trainerId isPublished ' +
+                '_id title courseType trainerId isPublished isFree ' +
                     'liveSession.startDate liveSession.durationMinutes liveSession.zoomMeetingLink ' +
                     'liveSession.zoomRecordingLink liveSession.isRecordingAvailable liveSession.instructions ' +
                     'modules._id modules.title modules.order ' +
@@ -61,12 +61,14 @@ export async function GET(
         const isAdmin = viewer.role === 'admin';
         const isOwner = String(course.trainerId) === viewer.userId;
 
+        // Admin, the course's own trainer, or a student with an ACTIVE enrollment
+        // (paid courses need a completed order). Signed in alone is never enough.
         let entitled = isAdmin || isOwner;
-        if (!entitled && course.isPublished && viewer.email) {
-            const mongoUser = (await User.findOne({ email: viewer.email }).select('_id').lean()) as any;
-            if (mongoUser) {
-                entitled = !!(await Enrollment.exists({ userId: mongoUser._id, courseId: course._id }));
-            }
+        if (!entitled && course.isPublished) {
+            const mongoUser = viewer.email
+                ? ((await User.findOne({ email: viewer.email }).select('_id').lean()) as any)
+                : null;
+            entitled = await hasActiveEnrollment([viewer.userId, mongoUser ? String(mongoUser._id) : ''], course);
         }
 
         if (!entitled) {
