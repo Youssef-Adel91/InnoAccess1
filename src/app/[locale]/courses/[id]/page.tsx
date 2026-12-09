@@ -2,11 +2,11 @@
 
 import { formatCurrency } from '@/lib/utils';
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useUser } from '@clerk/nextjs';
-import Link from 'next/link';
+import { Link, useRouter } from '@/i18n/navigation';
 import { useTranslations, useLocale } from 'next-intl';
-import { ArrowLeft, BookOpen, Clock, Users, Star, Video, Lock, PlayCircle, Calendar, Copy } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Clock, Users, Star, Video, Lock, PlayCircle, Calendar, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { enrollInCourse, checkEnrollment } from '@/app/actions/enrollment';
 import { LiveSessionAction } from '@/components/courses/LiveSessionAction';
@@ -76,6 +76,12 @@ export default function CourseDetailPage() {
     const [copied, setCopied] = useState(false);
 
     const t = useTranslations('CourseDetails');
+    const tCat = useTranslations('Categories');
+    const isAr = locale === 'ar';
+    const BackArrow = isAr ? ArrowRight : ArrowLeft;
+    const numLocale = isAr ? 'ar-EG' : 'en-GB';
+    const nf = new Intl.NumberFormat(numLocale);
+    const catName = (c: { name: string; slug?: string }) => (c.slug && tCat.has(c.slug) ? tCat(c.slug) : c.name);
 
     useEffect(() => {
         fetchCourse();
@@ -89,7 +95,7 @@ export default function CourseDetailPage() {
             const result = await response.json();
 
             if (!result.success) {
-                throw new Error(result.error?.message || 'Failed to fetch course');
+                throw new Error(result.error?.message || t('loadFailed'));
             }
 
             setCourse(result.data?.course || null);
@@ -125,7 +131,7 @@ export default function CourseDetailPage() {
             const result = await enrollInCourse(courseId);
 
             if (!result.success) {
-                throw new Error(result.error?.message || 'Failed to enroll');
+                throw new Error(result.error?.message || t('enrollFailed'));
             }
 
             setIsEnrolled(true);
@@ -154,7 +160,7 @@ export default function CourseDetailPage() {
             const link = url.toString();
 
             const copyText = t('affiliateCopyText', {
-                description: course?.title || 'Check out this course!',
+                description: course?.title || t('checkOut'),
                 url: link,
             });
 
@@ -177,7 +183,7 @@ export default function CourseDetailPage() {
             setTimeout(() => setCopied(false), 3000);
         } catch (err: any) {
             console.error('Failed to generate affiliate link:', err);
-            setError('Failed to generate affiliate link. Please try again.');
+            setError(t('affiliateFailed'));
             setTimeout(() => setError(null), 5000);
         } finally {
             setGeneratingAffiliate(false);
@@ -210,9 +216,9 @@ export default function CourseDetailPage() {
     if (loading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50">
-                <div className="text-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-                    <p className="mt-4 text-gray-600">Loading course...</p>
+                <div className="text-center" role="status">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto" aria-hidden="true"></div>
+                    <p className="mt-4 text-gray-700">{t('loading')}</p>
                 </div>
             </div>
         );
@@ -222,10 +228,10 @@ export default function CourseDetailPage() {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50">
                 <div className="text-center">
-                    <h2 className="text-2xl font-bold text-gray-900 mb-2">Course not found</h2>
-                    <p className="text-gray-600 mb-6">{error || 'The course you are looking for does not exist.'}</p>
+                    <h1 className="text-2xl font-bold text-gray-900 mb-2">{t('notFound')}</h1>
+                    <p className="text-gray-700 mb-6">{error || t('notFoundBody')}</p>
                     <Link href="/courses">
-                        <Button variant="primary">Back to Courses</Button>
+                        <Button variant="primary">{t('backToCourses')}</Button>
                     </Link>
                 </div>
             </div>
@@ -241,13 +247,13 @@ export default function CourseDetailPage() {
     }
 
     return (
-        <main className="min-h-screen bg-gray-50">
+        <main id="main-content" className="min-h-screen bg-gray-50">
             {/* Hero Section */}
             <div className="bg-gradient-to-br from-blue-600 to-purple-700 text-white py-12">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <Link href="/courses" className="inline-flex items-center text-white hover:text-gray-200 mb-6">
-                        <ArrowLeft className="h-5 w-5 mr-2" />
-                        Back to Courses
+                        <BackArrow className="h-5 w-5 me-2" aria-hidden="true" />
+                        {t('backToCourses')}
                     </Link>
 
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -255,11 +261,11 @@ export default function CourseDetailPage() {
                         <div className="lg:col-span-2">
                             <div className="flex items-center gap-3 mb-4">
                                 <span className="inline-block px-3 py-1 bg-white/20 rounded-full text-sm font-medium">
-                                    {course.categoryId.name}
+                                    {catName(course.categoryId)}
                                 </span>
                                 {course.courseType === 'LIVE' && (
                                     <span className="inline-flex items-center gap-1 px-3 py-1 bg-red-500 rounded-full text-sm font-bold animate-pulse">
-                                        🔴 LIVE WORKSHOP
+                                        <span aria-hidden="true">🔴</span> {t('liveWorkshop')}
                                     </span>
                                 )}
                             </div>
@@ -270,45 +276,47 @@ export default function CourseDetailPage() {
                             {course.courseType === 'LIVE' && course.liveSession && (
                                 <div className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-lg p-4 mb-6">
                                     <div className="flex items-center gap-2 mb-2">
-                                        <Calendar className="h-5 w-5" />
-                                        <span className="font-semibold">Workshop Scheduled:</span>
+                                        <Calendar className="h-5 w-5" aria-hidden="true" />
+                                        <span className="font-semibold">{t('workshopScheduled')}</span>
                                     </div>
                                     <p className="text-lg font-bold mb-1">
-                                        {new Date(course.liveSession.startDate).toLocaleString([], {
+                                        {new Date(course.liveSession.startDate).toLocaleString(numLocale, {
                                             dateStyle: 'full',
                                             timeStyle: 'short'
                                         })}
                                     </p>
                                     <p className="text-sm text-white/80">
-                                        Duration: {course.liveSession.durationMinutes} minutes
+                                        {t('duration')}: {t('minutes', { count: course.liveSession.durationMinutes })}
                                     </p>
                                     {course.liveSession.instructions && (
                                         <p className="text-sm text-white/90 mt-2 pt-2 border-t border-white/20">
-                                            📋 <strong>Note:</strong> {course.liveSession.instructions}
+                                            <span aria-hidden="true">📋</span> <strong>{t('note')}</strong> {course.liveSession.instructions}
                                         </p>
                                     )}
                                 </div>
                             )}
 
-                            <div className="flex items-center space-x-6 text-sm">
-                                <span className="flex items-center">
-                                    <Star className="h-5 w-5 fill-yellow-400 text-yellow-400 mr-1" />
-                                    {course.rating || 0} rating
-                                </span>
-                                <span className="flex items-center">
-                                    <Users className="h-5 w-5 mr-1" />
-                                    {course.enrollmentCount || 0} students
+                            <div className="flex flex-wrap items-center gap-6 text-sm">
+                                {course.rating > 0 && (
+                                    <span className="flex items-center gap-1">
+                                        <Star className="h-5 w-5 fill-yellow-400 text-yellow-400" aria-hidden="true" />
+                                        {t('rating', { value: nf.format(course.rating) })}
+                                    </span>
+                                )}
+                                <span className="flex items-center gap-1">
+                                    <Users className="h-5 w-5" aria-hidden="true" />
+                                    {t('students', { count: course.enrollmentCount || 0 })}
                                 </span>
                                 {course.courseType === 'RECORDED' && totalDuration > 0 && (
-                                    <span className="flex items-center">
-                                        <Clock className="h-5 w-5 mr-1" aria-hidden="true" />
-                                        {Math.floor(totalDuration / 60)} min
+                                    <span className="flex items-center gap-1">
+                                        <Clock className="h-5 w-5" aria-hidden="true" />
+                                        {t('minutes', { count: Math.floor(totalDuration / 60) })}
                                     </span>
                                 )}
                             </div>
 
                             <p className="mt-4 text-white/80">
-                                Created by <strong>{course.trainerId.name}</strong>
+                                {t('createdBy')} <strong>{course.trainerId.name}</strong>
                             </p>
                         </div>
 
@@ -318,14 +326,14 @@ export default function CourseDetailPage() {
                                 {course.thumbnail && (
                                     <img
                                         src={course.thumbnail}
-                                        alt={course.title}
+                                        alt=""
                                         className="w-full h-40 object-cover rounded-lg mb-4"
                                     />
                                 )}
 
                                 <div className="text-center mb-6">
                                     {course.isFree ? (
-                                        <p className="text-3xl font-bold text-green-600">Free</p>
+                                        <p className="text-3xl font-bold text-green-700">{t('free')}</p>
                                     ) : (
                                         <div>
                                             {course.originalPrice && course.originalPrice > course.price && (
@@ -336,7 +344,7 @@ export default function CourseDetailPage() {
                                             <p className="text-3xl font-bold text-gray-900">
                                                 {formatCurrency(course.price, locale)}
                                             </p>
-                                            <p className="text-sm text-gray-600">One-time payment</p>
+                                            <p className="text-sm text-gray-700">{t('oneTimePayment')}</p>
                                         </div>
                                     )}
                                 </div>
@@ -348,7 +356,7 @@ export default function CourseDetailPage() {
                                         ) : (
                                             <Link href={`/courses/${courseId}/watch`}>
                                                 <Button variant="primary" className="w-full mb-3">
-                                                    Continue Learning
+                                                    {t('continueLearning')}
                                                 </Button>
                                             </Link>
                                         )
@@ -359,7 +367,7 @@ export default function CourseDetailPage() {
                                             onClick={handleEnroll}
                                             disabled={enrolling}
                                         >
-                                            {enrolling ? 'Enrolling...' : 'Enroll for Free'}
+                                            {enrolling ? t('enrolling') : t('enrollFree')}
                                         </Button>
                                     ) : paymentOrder?.status === 'PENDING' ? (
                                         <div role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900">
@@ -378,7 +386,7 @@ export default function CourseDetailPage() {
                                             )}
                                             <Link href={`/courses/${courseId}/checkout`}>
                                                 <Button variant="primary" className="w-full mb-3">
-                                                    Buy Now
+                                                    {t('buyNow')}
                                                 </Button>
                                             </Link>
                                         </>
@@ -386,7 +394,7 @@ export default function CourseDetailPage() {
                                 ) : (
                                     <Link href="/auth/login">
                                         <Button variant="primary" className="w-full mb-3">
-                                            Sign in to Enroll
+                                            {t('signInToEnroll')}
                                         </Button>
                                     </Link>
                                 )}
@@ -415,18 +423,18 @@ export default function CourseDetailPage() {
                                 )}
 
                                 <div className="text-sm text-gray-600 space-y-2">
-                                    <p className="flex items-center">
-                                        <BookOpen className="h-4 w-4 mr-2" />
-                                        {totalLessons} lessons
+                                    <p className="flex items-center gap-2">
+                                        <BookOpen className="h-4 w-4" aria-hidden="true" />
+                                        {t('lessons', { count: totalLessons })}
                                     </p>
-                                    <p className="flex items-center">
-                                        <Video className="h-4 w-4 mr-2" />
-                                        {course.modules.length} modules
+                                    <p className="flex items-center gap-2">
+                                        <Video className="h-4 w-4" aria-hidden="true" />
+                                        {t('modules', { count: course.modules.length })}
                                     </p>
                                     {totalDuration > 0 && (
-                                    <p className="flex items-center">
-                                        <Clock className="h-4 w-4 mr-2" />
-                                        {Math.floor(totalDuration / 3600)}h {Math.floor((totalDuration % 3600) / 60)}m
+                                    <p className="flex items-center gap-2">
+                                        <Clock className="h-4 w-4" aria-hidden="true" />
+                                        {t('hoursMinutes', { h: Math.floor(totalDuration / 3600), m: Math.floor((totalDuration % 3600) / 60) })}
                                     </p>
                                     )}
                                 </div>
@@ -440,9 +448,9 @@ export default function CourseDetailPage() {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                     {/* Main Content */}
-                    <div className="lg:col-span-2">
+                    <div className="lg:col-span-3">
                         <h2 className="text-2xl font-bold text-gray-900 mb-6">
-                            {course.courseType === 'LIVE' ? 'Workshop Information' : 'Course Content'}
+                            {course.courseType === 'LIVE' ? t('workshopInfo') : t('courseContent')}
                         </h2>
 
                         {course.courseType === 'LIVE' && course.liveSession ? (
@@ -451,9 +459,9 @@ export default function CourseDetailPage() {
                                     <div className="inline-flex items-center justify-center w-16 h-16 bg-red-100 rounded-full mb-4">
                                         <Calendar className="h-8 w-8 text-red-600" />
                                     </div>
-                                    <h3 className="text-2xl font-bold text-gray-900 mb-2">Live Zoom Workshop</h3>
+                                    <h3 className="text-2xl font-bold text-gray-900 mb-2">{t('liveZoomWorkshop')}</h3>
                                     <p className="text-gray-600">
-                                        This is a live, interactive workshop session via Zoom
+                                        {t('liveZoomBody')}
                                     </p>
                                 </div>
 
@@ -461,15 +469,15 @@ export default function CourseDetailPage() {
                                     <div className="flex items-start gap-3">
                                         <Calendar className="h-5 w-5 text-blue-600 mt-0.5" />
                                         <div>
-                                            <p className="font-semibold text-gray-900">Scheduled Date & Time</p>
+                                            <p className="font-semibold text-gray-900">{t('scheduledDateTime')}</p>
                                             <p className="text-gray-700">
-                                                {new Date(course.liveSession.startDate).toLocaleString([], {
+                                                {new Date(course.liveSession.startDate).toLocaleString(numLocale, {
                                                     dateStyle: 'full',
                                                     timeStyle: 'long'
                                                 })}
                                             </p>
                                             <p className="text-xs text-gray-500 mt-1">
-                                                (Displayed in your local timezone)
+                                                {t('localTimezone')}
                                             </p>
                                         </div>
                                     </div>
@@ -477,8 +485,8 @@ export default function CourseDetailPage() {
                                     <div className="flex items-start gap-3">
                                         <Clock className="h-5 w-5 text-blue-600 mt-0.5" />
                                         <div>
-                                            <p className="font-semibold text-gray-900">Duration</p>
-                                            <p className="text-gray-700">{course.liveSession.durationMinutes} minutes</p>
+                                            <p className="font-semibold text-gray-900">{t('duration')}</p>
+                                            <p className="text-gray-700">{t('minutes', { count: course.liveSession.durationMinutes })}</p>
                                         </div>
                                     </div>
 
@@ -486,7 +494,7 @@ export default function CourseDetailPage() {
                                         <div className="flex items-start gap-3">
                                             <BookOpen className="h-5 w-5 text-blue-600 mt-0.5" />
                                             <div>
-                                                <p className="font-semibold text-gray-900">Preparation Instructions</p>
+                                                <p className="font-semibold text-gray-900">{t('preparation')}</p>
                                                 <p className="text-gray-700">{course.liveSession.instructions}</p>
                                             </div>
                                         </div>
@@ -496,7 +504,7 @@ export default function CourseDetailPage() {
                                 {isEnrolled && (
                                     <div className="mt-6 pt-6 border-t">
                                         <p className="text-sm text-gray-600 mb-3">
-                                            📧 You will receive email reminders before the workshop starts.
+                                            <span aria-hidden="true">📧</span> {t('reminders')}
                                         </p>
                                     </div>
                                 )}
@@ -514,10 +522,10 @@ export default function CourseDetailPage() {
                                     <div key={module._id} className="bg-white rounded-lg shadow-md overflow-hidden">
                                         <div className="px-6 py-4 bg-gray-50 border-b">
                                             <h3 className="font-semibold text-gray-900">
-                                                Module {module.order}: {module.title}
+                                                {t('moduleN', { n: module.order })}: {module.title}
                                             </h3>
                                             <p className="text-sm text-gray-600 mt-1">
-                                                {module.videos.filter((v) => v.status === 'approved').length} lessons
+                                                {t('lessons', { count: module.videos.filter((v) => v.status === 'approved').length })}
                                             </p>
                                         </div>
 
@@ -528,22 +536,24 @@ export default function CourseDetailPage() {
                                                     <div key={video._id} className="px-6 py-3 flex items-center justify-between hover:bg-gray-50">
                                                         <div className="flex items-center flex-1">
                                                             {video.isFreePreview || course.isFree || isEnrolled ? (
-                                                                <PlayCircle className="h-5 w-5 text-blue-600 mr-3" />
+                                                                <PlayCircle className="h-5 w-5 text-blue-600 me-3" aria-hidden="true" />
                                                             ) : (
-                                                                <Lock className="h-5 w-5 text-gray-400 mr-3" />
+                                                                <Lock className="h-5 w-5 text-gray-600 me-3" aria-label={t('locked')} role="img" />
                                                             )}
                                                             <div>
                                                                 <p className="font-medium text-gray-900">{video.title}</p>
                                                                 {video.isFreePreview && !course.isFree && (
                                                                     <span className="text-xs bg-purple-100 text-purple-800 px-2 py-0.5 rounded">
-                                                                        Free Preview
+                                                                        {t('freePreview')}
                                                                     </span>
                                                                 )}
                                                             </div>
                                                         </div>
-                                                        <span className="text-sm text-gray-600">
+                                                        {video.duration > 0 && (
+                                                        <span className="text-sm text-gray-700" dir="ltr">
                                                             {Math.floor(video.duration / 60)}:{(video.duration % 60).toString().padStart(2, '0')}
                                                         </span>
+                                                        )}
                                                     </div>
                                                 ))}
                                         </div>
@@ -554,36 +564,8 @@ export default function CourseDetailPage() {
                         )}
                     </div>
 
-                    {/* Sidebar */}
-                    <div className="lg:col-span-1">
-                        <div className="bg-white rounded-lg shadow-md p-6 sticky top-6">
-                            <h3 className="font-bold text-gray-900 mb-4">What you'll learn</h3>
-                            <ul className="space-y-2 text-sm text-gray-700">
-                                <li className="flex items-start">
-                                    <CheckCircle className="h-5 w-5 text-green-500 mr-2 flex-shrink-0 mt-0.5" />
-                                    <span>Master the fundamentals</span>
-                                </li>
-                                <li className="flex items-start">
-                                    <CheckCircle className="h-5 w-5 text-green-500 mr-2 flex-shrink-0 mt-0.5" />
-                                    <span>Build real-world projects</span>
-                                </li>
-                                <li className="flex items-start">
-                                    <CheckCircle className="h-5 w-5 text-green-500 mr-2 flex-shrink-0 mt-0.5" />
-                                    <span>Gain practical experience</span>
-                                </li>
-                            </ul>
-                        </div>
-                    </div>
                 </div>
             </div>
         </main>
-    );
-}
-
-function CheckCircle({ className }: { className: string }) {
-    return (
-        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
     );
 }

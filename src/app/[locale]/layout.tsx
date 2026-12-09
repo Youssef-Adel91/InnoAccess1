@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import { ClerkProvider } from '@clerk/nextjs';
+import { arSA } from '@clerk/localizations';
 import { routing } from '@/i18n/routing';
 import '../globals.css';
 import { Header } from '@/components/layout/Header';
@@ -68,7 +69,8 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
     return (
         <html lang={locale} dir={dir}>
             <body suppressHydrationWarning>
-                <ClerkProvider>
+                {/* Arabic sign-in/sign-up widgets; English is Clerk's default */}
+                <ClerkProvider localization={locale === 'ar' ? arSA : undefined}>
                     <NextIntlClientProvider messages={messages}>
                         <SessionProvider>
                             {/*

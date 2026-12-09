@@ -36,6 +36,8 @@ interface Course {
 export default function CoursesPage() {
     const locale = useLocale();
     const t = useTranslations('Courses');
+    const tCat = useTranslations('Categories');
+    const catName = (c: { name: string; slug?: string }) => (c.slug && tCat.has(c.slug) ? tCat(c.slug) : c.name);
     const [courses, setCourses] = useState<Course[]>([]);
     const [categories, setCategories] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -138,7 +140,7 @@ export default function CoursesPage() {
                                 <option value="all">{t('filters.allCategories')}</option>
                                 {categories.map((cat) => (
                                     <option key={cat._id} value={cat._id}>
-                                        {cat.name}
+                                        {catName(cat)}
                                     </option>
                                 ))}
                             </select>
@@ -233,7 +235,7 @@ export default function CoursesPage() {
                                 {/* Content */}
                                 <div className="p-6">
                                     <span className="inline-block px-3 py-1 bg-blue-100 text-blue-800 text-xs font-medium rounded-full mb-3">
-                                        {course.categoryId.name}
+                                        {catName(course.categoryId)}
                                     </span>
 
                                     <h2 className="text-lg font-bold text-gray-900 mb-2 line-clamp-2">

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useUser } from '@clerk/nextjs';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import useSWR from 'swr';
 import {
     BookOpen,
@@ -12,7 +12,6 @@ import {
     Clock,
     ArrowRight,
     GraduationCap,
-    Download,
     Loader2,
     AlertCircle,
 } from 'lucide-react';
@@ -53,10 +52,12 @@ interface CertificateItem {
 }
 
 export default function StudentDashboardPage() {
-    const t = useTranslations('Dashboard');
+    const t = useTranslations('StudentDashboard');
+    const locale = useLocale();
+    const nf = new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-GB');
     const { user, isLoaded } = useUser();
 
-    const userName = user?.firstName || user?.fullName || 'Student';
+    const userName = user?.firstName || user?.fullName || t('studentFallback');
 
     // Fetch real dashboard stats from MongoDB via /api/user/dashboard
     const { data: dashboardResponse, error, isLoading } = useSWR(
@@ -71,11 +72,6 @@ export default function StudentDashboardPage() {
     const courses: CourseProgressItem[] = dashboardData?.courses ?? [];
     const certificates: CertificateItem[] = dashboardData?.certificates ?? [];
 
-    const handleDownloadCertificate = (certName: string) => {
-        console.log(`[Certificate] Downloading PDF for: ${certName}`);
-        alert(`Certificate PDF download initiated for: ${certName}`);
-    };
-
     return (
         <main
             id="main-content"
@@ -87,29 +83,29 @@ export default function StudentDashboardPage() {
                     <div>
                         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/30 text-blue-100 text-xs font-semibold mb-3">
                             <GraduationCap className="w-4 h-4" />
-                            <span>Student Account</span>
+                            <span>{t('studentAccount')}</span>
                         </div>
                         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                            Welcome back, {userName}!
+                            {t('welcomeBack', { name: userName })}
                         </h1>
                         <p className="mt-2 text-blue-100 max-w-xl text-sm sm:text-base">
-                            Continue your accessible learning journey on InnoAccess. Track your progress, explore new courses, and earn industry-recognized certificates.
+                            {t('welcomeBody')}
                         </p>
                     </div>
                     <Link
                         href="/courses"
                         className="px-6 py-3 rounded-xl bg-white text-blue-600 font-bold hover:bg-blue-50 transition-colors shadow-sm flex items-center gap-2 whitespace-nowrap cursor-pointer active:scale-95"
                     >
-                        <span>Browse Courses</span>
-                        <ArrowRight className="w-4 h-4" />
+                        <span>{t('browseCourses')}</span>
+                        <ArrowRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
                     </Link>
                 </div>
 
                 {/* Error Notice if fetch fails */}
                 {error && (
-                    <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-red-700 flex items-center gap-3 text-sm">
+                    <div role="alert" className="bg-red-50 border border-red-200 rounded-2xl p-4 text-red-800 flex items-center gap-3 text-sm">
                         <AlertCircle className="w-5 h-5 shrink-0 text-red-600" />
-                        <span>{error.message || 'Failed to load dashboard data.'}</span>
+                        <span>{t('loadError')}</span>
                     </div>
                 )}
 
@@ -120,17 +116,17 @@ export default function StudentDashboardPage() {
                         className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2"
                     >
                         <TrendingUp className="w-5 h-5 text-blue-600" />
-                        <span>Learning Progress</span>
+                        <span>{t('learningProgress')}</span>
                     </h2>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center justify-between hover:border-blue-200 transition-colors">
                             <div>
-                                <p className="text-sm font-medium text-gray-500">Enrolled Courses</p>
+                                <p className="text-sm font-medium text-gray-700">{t('enrolledCourses')}</p>
                                 <p className="text-3xl font-extrabold text-gray-900 mt-1">
                                     {isLoading ? (
-                                        <Loader2 className="w-7 h-7 animate-spin text-blue-600 mt-1" />
+                                        <Loader2 className="w-7 h-7 animate-spin text-blue-700 mt-1" />
                                     ) : (
-                                        enrolledCount
+                                        nf.format(enrolledCount)
                                     )}
                                 </p>
                             </div>
@@ -141,12 +137,12 @@ export default function StudentDashboardPage() {
 
                         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center justify-between hover:border-blue-200 transition-colors">
                             <div>
-                                <p className="text-sm font-medium text-gray-500">Hours Learned</p>
+                                <p className="text-sm font-medium text-gray-700">{t('hoursLearned')}</p>
                                 <p className="text-3xl font-extrabold text-gray-900 mt-1">
                                     {isLoading ? (
-                                        <Loader2 className="w-7 h-7 animate-spin text-blue-600 mt-1" />
+                                        <Loader2 className="w-7 h-7 animate-spin text-blue-700 mt-1" />
                                     ) : (
-                                        `${hoursLearned} hrs`
+                                        t('hours', { count: nf.format(hoursLearned) })
                                     )}
                                 </p>
                             </div>
@@ -157,12 +153,12 @@ export default function StudentDashboardPage() {
 
                         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center justify-between hover:border-blue-200 transition-colors">
                             <div>
-                                <p className="text-sm font-medium text-gray-500">Completion Rate</p>
-                                <p className="text-3xl font-extrabold text-blue-600 mt-1">
+                                <p className="text-sm font-medium text-gray-700">{t('completionRate')}</p>
+                                <p className="text-3xl font-extrabold text-blue-700 mt-1">
                                     {isLoading ? (
-                                        <Loader2 className="w-7 h-7 animate-spin text-blue-600 mt-1" />
+                                        <Loader2 className="w-7 h-7 animate-spin text-blue-700 mt-1" />
                                     ) : (
-                                        `${completionRate}%`
+                                        `${nf.format(completionRate)}%`
                                     )}
                                 </p>
                             </div>
@@ -183,13 +179,13 @@ export default function StudentDashboardPage() {
                                 className="text-xl font-bold text-gray-900 flex items-center gap-2"
                             >
                                 <BookOpen className="w-5 h-5 text-blue-600" />
-                                <span>My Courses</span>
+                                <span>{t('myCourses')}</span>
                             </h2>
                             <Link
                                 href="/student/courses"
                                 className="text-sm font-semibold text-blue-600 hover:underline cursor-pointer"
                             >
-                                View all
+                                {t('viewAll')}
                             </Link>
                         </div>
 
@@ -197,23 +193,23 @@ export default function StudentDashboardPage() {
                             {isLoading ? (
                                 <div className="bg-white rounded-2xl p-8 text-center border border-gray-100 flex flex-col items-center justify-center">
                                     <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-2" />
-                                    <p className="text-sm text-gray-500">Loading your enrolled courses...</p>
+                                    <p className="text-sm text-gray-700">{t('loadingCourses')}</p>
                                 </div>
                             ) : courses.length === 0 ? (
                                 <div className="bg-white rounded-2xl p-8 text-center border border-gray-100 space-y-3">
                                     <BookOpen className="w-10 h-10 text-gray-400 mx-auto" />
                                     <h3 className="text-base font-semibold text-gray-800">
-                                        No Courses Enrolled Yet
+                                        {t('noCoursesTitle')}
                                     </h3>
-                                    <p className="text-sm text-gray-500 max-w-sm mx-auto">
-                                        Explore our catalog of web accessibility, inclusive UX, and assistive tech courses.
+                                    <p className="text-sm text-gray-700 max-w-sm mx-auto">
+                                        {t('noCoursesBody')}
                                     </p>
                                     <Link
                                         href="/courses"
                                         className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-colors"
                                     >
-                                        <span>Browse Catalog</span>
-                                        <ArrowRight className="w-3.5 h-3.5" />
+                                        <span>{t('browseCatalog')}</span>
+                                        <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
                                     </Link>
                                 </div>
                             ) : (
@@ -231,16 +227,21 @@ export default function StudentDashboardPage() {
                                                 <h3 className="text-lg font-bold text-gray-900 mt-2 group-hover:text-blue-600 transition-colors">
                                                     {course.title}
                                                 </h3>
-                                                <p className="text-sm text-gray-500 mt-1">
-                                                    Instructor: {course.instructor}
+                                                <p className="text-sm text-gray-700 mt-1">
+                                                    {t('instructor')}: {course.instructor}
                                                 </p>
                                             </div>
                                             <span className="text-sm font-bold text-blue-600">
-                                                {course.progressPercentage}%
+                                                {nf.format(course.progressPercentage)}%
                                             </span>
                                         </div>
                                         <div className="w-full bg-gray-100 h-2 rounded-full mt-4 overflow-hidden">
                                             <div
+                                                role="progressbar"
+                                                aria-label={t('progressLabel', { title: course.title })}
+                                                aria-valuemin={0}
+                                                aria-valuemax={100}
+                                                aria-valuenow={course.progressPercentage}
                                                 className="bg-blue-600 h-full rounded-full transition-all duration-500"
                                                 style={{ width: `${course.progressPercentage}%` }}
                                             />
@@ -258,23 +259,23 @@ export default function StudentDashboardPage() {
                             className="text-xl font-bold text-gray-900 flex items-center gap-2"
                         >
                             <Award className="w-5 h-5 text-blue-600" />
-                            <span>Certificates</span>
+                            <span>{t('certificates')}</span>
                         </h2>
 
                         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 space-y-4">
                             {isLoading ? (
                                 <div className="text-center py-6">
                                     <Loader2 className="w-6 h-6 animate-spin text-blue-600 mx-auto mb-2" />
-                                    <p className="text-xs text-gray-500">Loading certificates...</p>
+                                    <p className="text-xs text-gray-700">{t('loadingCertificates')}</p>
                                 </div>
                             ) : certificates.length === 0 ? (
                                 <div className="text-center py-6 space-y-2">
                                     <Award className="w-8 h-8 text-gray-400 mx-auto" />
                                     <p className="text-sm font-medium text-gray-700">
-                                        No Certificates Yet
+                                        {t('noCertificatesTitle')}
                                     </p>
-                                    <p className="text-xs text-gray-500">
-                                        Complete any enrolled course to earn your verified accessibility certificate.
+                                    <p className="text-xs text-gray-700">
+                                        {t('noCertificatesBody')}
                                     </p>
                                 </div>
                             ) : (
@@ -288,20 +289,12 @@ export default function StudentDashboardPage() {
                                         </div>
                                         <div className="flex-1">
                                             <h4 className="font-bold text-gray-900">{cert.title}</h4>
-                                            <p className="text-xs text-gray-500 mt-1">
-                                                Issued:{' '}
+                                            <p className="text-xs text-gray-700 mt-1">
+                                                {t('issued')}{' '}
                                                 {cert.issuedDate
-                                                    ? new Date(cert.issuedDate).toLocaleDateString()
-                                                    : 'InnoAccess Academy'}
+                                                    ? new Date(cert.issuedDate).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long' })
+                                                    : cert.issuer}
                                             </p>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleDownloadCertificate(cert.title)}
-                                                className="mt-3 px-3 py-1.5 rounded-lg bg-blue-50 text-xs font-semibold text-blue-600 hover:bg-blue-600 hover:text-white transition-colors flex items-center gap-1.5 cursor-pointer active:scale-95"
-                                            >
-                                                <Download className="w-3.5 h-3.5" />
-                                                <span>Download PDF</span>
-                                            </button>
                                         </div>
                                     </div>
                                 ))
