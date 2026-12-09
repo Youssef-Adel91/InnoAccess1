@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getViewerWithRole } from '@/lib/viewer';
+import { TRAINER_OR_COMPANY_ROLES } from '@/lib/roles';
 
 /** POST /api/trainer/videos/upload — trainers, companies and admins only. */
 export async function POST(req: Request) {
   try {
-    const { viewer, allowed } = await getViewerWithRole(['trainer', 'company', 'admin']);
+    const { viewer, allowed } = await getViewerWithRole(TRAINER_OR_COMPANY_ROLES);
     if (!allowed) {
       return NextResponse.json(
         { error: viewer ? 'Forbidden' : 'Unauthorized' },

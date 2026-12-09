@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getViewerWithRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 
 /** GET /api/test-email — admin only; sends one test message to the site mailbox. */
 export async function GET() {
     try {
-        const { viewer, allowed } = await getViewerWithRole(['admin']);
+        const { viewer, allowed } = await getViewerWithRole(ADMIN_ONLY);
         if (!allowed) {
             return NextResponse.json(
                 { success: false, error: { message: viewer ? 'Forbidden' : 'Unauthorized', code: viewer ? 'FORBIDDEN' : 'UNAUTHORIZED' } },

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
 import { useUser } from '@clerk/nextjs';
 import { useResumeStore } from '@/store/useResumeStore';
 import { ResumeBuilderLayout } from '@/components/resume/ResumeBuilderLayout';

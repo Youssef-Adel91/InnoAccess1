@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { connectDB } from '@/lib/db';
 import Notification from '@/models/Notification';
-import { authOptions } from '@/lib/auth';
+import { requireViewer, resolveMongoUser, queryOwnerId } from '@/lib/viewer';
 
 /**
  * GET /api/notifications
@@ -10,28 +9,18 @@ import { authOptions } from '@/lib/auth';
  */
 export async function GET(request: NextRequest) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Authentication required',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 401 }
-            );
-        }
+        const { viewer, errorResponse } = await requireViewer();
+        if (errorResponse) return errorResponse;
 
         await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
+        const targetUserId = queryOwnerId(mongoUser);
 
         const { searchParams } = new URL(request.url);
         const unreadOnly = searchParams.get('unreadOnly') === 'true';
         const limit = parseInt(searchParams.get('limit') || '20');
 
-        const query: any = { userId: session.user.id };
+        const query: any = { userId: targetUserId };
         if (unreadOnly) {
             query.isRead = false;
         }
@@ -42,7 +31,7 @@ export async function GET(request: NextRequest) {
             .lean();
 
         const unreadCount = await Notification.countDocuments({
-            userId: session.user.id,
+            userId: targetUserId,
             isRead: false,
         });
 
@@ -74,26 +63,16 @@ export async function GET(request: NextRequest) {
  */
 export async function PATCH(request: NextRequest) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Authentication required',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 401 }
-            );
-        }
+        const { viewer, errorResponse } = await requireViewer();
+        if (errorResponse) return errorResponse;
 
         await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
+        const targetUserId = queryOwnerId(mongoUser);
 
         // Mark all unread notifications as read for this user
         const result = await Notification.updateMany(
-            { userId: session.user.id, isRead: false },
+            { userId: targetUserId, isRead: false },
             { isRead: true }
         );
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import Order, { OrderStatus } from '@/models/Order';
 import User from '@/models/User';
@@ -22,35 +23,9 @@ export async function POST(
 ) {
     try {
         const { id: orderId } = await params;
-        const clerkUser = await currentUser();
-        let userRole = (clerkUser?.publicMetadata?.role) as string | undefined;
-
-        if (!clerkUser) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Unauthorized', code: 'UNAUTHORIZED' } },
-                { status: 401 }
-            );
-        }
-
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
         await connectDB();
-
-        // Fallback to database role check if metadata not synced yet
-        if (userRole !== 'admin') {
-            const email = clerkUser.emailAddresses[0]?.emailAddress?.toLowerCase().trim();
-            if (email) {
-                const mongoUser = await User.findOne({ email }).select('role').lean();
-                if (mongoUser?.role === 'admin') {
-                    userRole = 'admin';
-                }
-            }
-        }
-
-        if (userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Admin access required', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
 
         const order = await Order.findById(orderId)
             .populate('userId', 'name email')
@@ -109,8 +84,8 @@ export async function POST(
 
         await executeRevenueSplit({
             orderId: order._id as Types.ObjectId,
-            buyerId: rawUserId as Types.ObjectId,
-            trainerId: courseDoc?.trainerId as Types.ObjectId,
+            buyerId: String(rawUserId),
+            trainerId: courseDoc?.trainerId as string,
             courseId: rawCourseId as Types.ObjectId,
             amountCents: order.amount,
             paymentMethod: order.paymentMethod,
@@ -127,7 +102,7 @@ export async function POST(
                 console.log(`ℹ️ Attributing affiliate commission for order ${orderId} with code: ${refCode}`);
                 await attributeAffiliateCommission(
                     order._id as Types.ObjectId,
-                    rawUserId as Types.ObjectId,
+                    String(rawUserId),
                     rawCourseId as Types.ObjectId,
                     order.amount,
                     refCode

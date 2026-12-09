@@ -14,11 +14,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminCourseAnalyticsPage({ params }: { params: { id: string, locale: string } }) {
     const t = await getTranslations('AdminCourseDetails');
     const user = await currentUser();
-    const userRole = (user?.publicMetadata?.role) as string | undefined;
 
-    if (!user || userRole !== 'admin') {
-        redirect({ href: '/dashboard', locale: 'en' });
-    }
 
     if (!Types.ObjectId.isValid(params.id)) {
         notFound();

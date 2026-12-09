@@ -26,7 +26,6 @@ export default function TrainerRequestsPage() {
     const [applications, setApplications] = useState<TrainerApplication[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const userRole = (user?.publicMetadata?.role) as string | undefined;
 
     // Check if user is signed in
     useEffect(() => {

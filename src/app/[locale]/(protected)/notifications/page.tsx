@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { redirect } from 'next/navigation';
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 import { Bell, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { timeAgo } from '@/lib/utils';
@@ -25,14 +24,10 @@ export default function NotificationsPage() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        if ((isLoaded && !isSignedIn)) {
-            redirect('/auth/signin');
-        }
-
-        if (status === 'authenticated') {
+        if (isLoaded && isSignedIn) {
             fetchNotifications();
         }
-    }, [status]);
+    }, [isLoaded, isSignedIn]);
 
     const fetchNotifications = async () => {
         try {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { VOLUNTEER_ROLES } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import User from '@/models/User';
 import Commission, { CommissionStatus } from '@/models/Commission';
@@ -13,34 +14,28 @@ User; Commission; Wallet; Course;
 /**
  * GET /api/volunteer/dashboard
  *
- * Authenticates via Clerk's currentUser(), finds the volunteer in MongoDB by email,
+ * Authenticates via Clerk (lib/authz requireRole), finds the volunteer in MongoDB by email,
  * and returns comprehensive affiliate statistics, wallet balances, commission history,
  * unique referral code, and affiliate marketing URLs.
  */
 export async function GET(request: NextRequest) {
     try {
-        const clerkUser = await currentUser();
+        const { viewer, errorResponse } = await requireRole(VOLUNTEER_ROLES);
+        if (errorResponse) return errorResponse;
 
-        if (!clerkUser) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Authentication required', code: 'UNAUTHORIZED' } },
-                { status: 401 }
-            );
-        }
-
-        const email = clerkUser.emailAddresses[0]?.emailAddress?.toLowerCase().trim();
+        const email = viewer.email;
         await connectDB();
 
         const user = await User.findOne({ email });
 
-        if (!user || (user.role !== 'volunteer' && user.role !== 'admin')) {
+        if (!user) {
             return NextResponse.json(
-                { success: false, error: { message: 'Volunteers only', code: 'FORBIDDEN' } },
-                { status: 403 }
+                { success: false, error: { message: 'User not found', code: 'NOT_FOUND' } },
+                { status: 404 }
             );
         }
 
-        const volunteerId = user._id;
+        const volunteerId = String(user._id);
 
         // 1. Ensure volunteer has an affiliate code
         if (!user.affiliateCode) {

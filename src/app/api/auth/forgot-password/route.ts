@@ -8,6 +8,7 @@ import crypto from 'crypto';
  * POST /api/auth/forgot-password
  * Request password reset - sends email with reset link
  */
+// access: public: pre-auth
 export async function POST(request: NextRequest) {
     try {
         const { email } = await request.json();

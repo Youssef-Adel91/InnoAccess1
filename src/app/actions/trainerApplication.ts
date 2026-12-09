@@ -1,6 +1,9 @@
 'use server';
 
 import { currentUser, clerkClient } from '@clerk/nextjs/server';
+import { assertRole } from '@/lib/viewer';
+import { writeRole } from '@/lib/roleWriter';
+import { ADMIN_ONLY, TRAINER_APPLICANT_ROLES } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import TrainerProfile, { TrainerStatus } from '@/models/TrainerProfile';
 import User from '@/models/User';
@@ -42,6 +45,7 @@ export async function submitTrainerApplication(data: {
     specialization: string;
 }) {
     try {
+        await assertRole(TRAINER_APPLICANT_ROLES, 'Only student accounts can apply to become a trainer');
         const clerkUser = await currentUser();
         if (!clerkUser) {
             throw new Error('You must be logged in to apply');
@@ -176,12 +180,7 @@ export async function getUserTrainerProfile() {
  */
 export async function approveTrainer(profileId: string) {
     try {
-        const clerkUser = await currentUser();
-        const userRole = (clerkUser?.publicMetadata as { role?: string })?.role;
-
-        if (!clerkUser || userRole !== 'admin') {
-            throw new Error('Unauthorized - admin access required');
-        }
+        await assertRole(ADMIN_ONLY, 'Unauthorized - admin access required');
 
         await connectDB();
 
@@ -198,28 +197,17 @@ export async function approveTrainer(profileId: string) {
         profile.rejectionReason = undefined;
         await profile.save();
 
-        const mongoUser = await User.findByIdAndUpdate(profile.userId, {
-            role: 'trainer',
-        }).lean();
-
-        // Sync role to Clerk so the middleware grants /trainer access immediately
-        if (mongoUser?.email) {
-            try {
-                const clerk = await clerkClient();
-                const clerkUsers = await clerk.users.getUserList({
-                    emailAddress: [mongoUser.email],
-                    limit: 1,
-                });
-                if (clerkUsers.data.length > 0) {
-                    await clerk.users.updateUserMetadata(clerkUsers.data[0].id, {
-                        publicMetadata: { role: 'trainer' },
-                    });
-                    console.log('✅ Clerk role synced to trainer for:', mongoUser.email);
-                }
-            } catch (clerkErr) {
-                console.error('⚠️ Failed to sync role to Clerk (continuing):', clerkErr);
-            }
+        // Role change: Clerk first (source of truth), Mongo mirror follows (see roleWriter).
+        const mongoUser = await User.findById(profile.userId).lean();
+        if (!mongoUser?.email) {
+            throw new Error('Applicant account not found');
         }
+        const clerk = await clerkClient();
+        const clerkUsers = await clerk.users.getUserList({ emailAddress: [mongoUser.email], limit: 1 });
+        if (clerkUsers.data.length === 0) {
+            throw new Error('Applicant has no Clerk account; cannot grant trainer role');
+        }
+        await writeRole(clerkUsers.data[0].id, 'trainer');
 
         console.log('✅ Trainer approved:', profile.userId);
 
@@ -228,12 +216,14 @@ export async function approveTrainer(profileId: string) {
                 .populate('userId', 'name email')
                 .lean();
 
-            if (populatedProfile?.userId && typeof populatedProfile.userId === 'object' && 'email' in populatedProfile.userId && populatedProfile.userId.email) {
-                const userName = ('name' in populatedProfile.userId ? populatedProfile.userId.name : 'Trainer') as string;
+            // userId is a plain string ref now; populate() swaps in the user document at runtime.
+            const populatedUser = populatedProfile?.userId as unknown as { name?: string; email?: string } | string | undefined;
+            if (populatedUser && typeof populatedUser === 'object' && populatedUser.email) {
+                const userName = (populatedUser.name ?? 'Trainer');
                 const emailHtml = getTrainerApprovalEmailTemplate(userName);
 
                 await sendEmail({
-                    to: populatedProfile.userId.email as string,
+                    to: populatedUser.email,
                     subject: '🎉 Trainer Application Approved - Welcome to InnoAccess!',
                     html: emailHtml,
                 });
@@ -266,12 +256,7 @@ export async function approveTrainer(profileId: string) {
  */
 export async function rejectTrainer(profileId: string, reason: string) {
     try {
-        const clerkUser = await currentUser();
-        const userRole = (clerkUser?.publicMetadata as { role?: string })?.role;
-
-        if (!clerkUser || userRole !== 'admin') {
-            throw new Error('Unauthorized - admin access required');
-        }
+        await assertRole(ADMIN_ONLY, 'Unauthorized - admin access required');
 
         await connectDB();
 
@@ -307,12 +292,14 @@ export async function rejectTrainer(profileId: string, reason: string) {
                 .populate('userId', 'name email')
                 .lean();
 
-            if (populatedProfile?.userId && typeof populatedProfile.userId === 'object' && 'email' in populatedProfile.userId && populatedProfile.userId.email) {
-                const userName = ('name' in populatedProfile.userId ? populatedProfile.userId.name : 'User') as string;
+            // userId is a plain string ref now; populate() swaps in the user document at runtime.
+            const populatedUser = populatedProfile?.userId as unknown as { name?: string; email?: string } | string | undefined;
+            if (populatedUser && typeof populatedUser === 'object' && populatedUser.email) {
+                const userName = (populatedUser.name ?? 'User');
                 const emailHtml = getTrainerRejectionEmailTemplate(userName);
 
                 await sendEmail({
-                    to: populatedProfile.userId.email as string,
+                    to: populatedUser.email,
                     subject: '❌ Trainer Application Update - InnoAccess',
                     html: emailHtml,
                 });

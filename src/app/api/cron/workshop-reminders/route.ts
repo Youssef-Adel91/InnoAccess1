@@ -14,6 +14,7 @@ import { sendEmail, getWorkshopReminderEmailTemplate } from '@/lib/mail';
  * Vercel Cron: * * * * * (every minute)
  * Authorization: Bearer CRON_SECRET
  */
+// access: cron: authenticated by CRON_SECRET, not a session
 export async function GET(request: NextRequest) {
     try {
         // 1. Verify authorization (cron secret)

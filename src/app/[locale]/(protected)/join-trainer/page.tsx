@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import {
     submitTrainerApplication,
@@ -35,13 +35,6 @@ export default function JoinTrainerPage() {
         if (!isLoaded) return;
 
         if (!isSignedIn) {
-            router.push('/en/auth/login');
-            return;
-        }
-
-        const userRole = (user?.publicMetadata as { role?: string })?.role;
-        if (userRole === 'trainer') {
-            router.push('/trainer');
             return;
         }
 

@@ -2,6 +2,7 @@ import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import createMiddleware from 'next-intl/middleware';
 import { NextRequest, NextResponse } from 'next/server';
 import { routing } from './i18n/routing';
+import { normalizeRole, roleHomePath } from './lib/roles';
 
 const intlMiddleware = createMiddleware(routing);
 
@@ -73,24 +74,24 @@ export default clerkMiddleware(async (auth, req: NextRequest) => {
     // 1. STRICTLY IGNORE API/TRPC routes from being processed by next-intl localization
     //    We return early so intlMiddleware is never called for API routes.
     if (path.startsWith('/api') || path.startsWith('/trpc')) {
-        if (!isPublicRoute(req)) {
-            await auth.protect();
+        // First gate only: handlers authorize for themselves (lib/viewer requireRole).
+        if (!isPublicRoute(req) && !userId) {
+            return NextResponse.json(
+                { success: false, error: { message: 'Authentication required', code: 'UNAUTHORIZED' } },
+                { status: 401 }
+            );
         }
         return NextResponse.next();
     }
 
-    const userRole = (sessionClaims?.metadata as { role?: string })?.role;
+    // FAST PATH ONLY. The role claim exists only when the Clerk session-token template
+    // adds `metadata`, and it can lag a role change by a token lifetime. When it is
+    // absent (null) middleware makes no role decision at all; the server layouts and
+    // route handlers (lib/viewer) read publicMetadata.role and are the real gate.
+    const userRole = normalizeRole((sessionClaims?.metadata as { role?: string } | undefined)?.role);
 
-    // 2. If logged in without a role, force redirect to /onboarding
-    if (
-        userId &&
-        !userRole &&
-        !isOnboardingRoute(req) &&
-        !isAuthRoute(req)
-    ) {
-        const onboardingUrl = new URL(`/${locale}/onboarding`, req.url);
-        return attachRefCookie(NextResponse.redirect(onboardingUrl));
-    }
+    // 2. A signed-in user with no role is sent to onboarding by the (protected) layout, which
+    //    reads the real role server-side. Middleware cannot tell "no role" from "no claim".
 
     // 2b. pending_trainer can only access /trainer/apply and /trainer/pending
     if (
@@ -108,18 +109,39 @@ export default clerkMiddleware(async (auth, req: NextRequest) => {
     // 3. If logged in WITH a role and trying to visit /onboarding OR an auth route,
     //    redirect them directly to their specific role dashboard
     if (userId && userRole && (isOnboardingRoute(req) || isAuthRoute(req))) {
-        const destination =
-            userRole === 'student'
-                ? `/${locale}/dashboard`
-                : userRole === 'pending_trainer'
-                ? `/${locale}/trainer/apply`
-                : `/${locale}/${userRole}`;
-        return attachRefCookie(NextResponse.redirect(new URL(destination, req.url)));
+        return attachRefCookie(NextResponse.redirect(new URL(roleHomePath(userRole, locale), req.url)));
     }
 
     // 4. Protect non-public routes (require authentication)
     if (!isPublicRoute(req)) {
         await auth.protect();
+    }
+
+    // 4b. First-gate role check for role-scoped page prefixes (authoritative checks also run in layouts/routes)
+    if (userId && userRole) {
+        const homeForRole = roleHomePath(userRole, locale);
+
+        if (path.startsWith(`/${locale}/admin`) && userRole !== 'admin') {
+            return attachRefCookie(NextResponse.redirect(new URL(homeForRole, req.url)));
+        }
+        if (
+            path.startsWith(`/${locale}/trainer`) &&
+            !isTrainerApplyRoute(req) &&
+            userRole !== 'trainer' &&
+            userRole !== 'company' && // company manages its courses via /trainer/courses/[id]/manage; layouts are the real gate
+            userRole !== 'admin'
+        ) {
+            return attachRefCookie(NextResponse.redirect(new URL(homeForRole, req.url)));
+        }
+        if (path.startsWith(`/${locale}/company`) && userRole !== 'company' && userRole !== 'admin') {
+            return attachRefCookie(NextResponse.redirect(new URL(homeForRole, req.url)));
+        }
+        if (path.startsWith(`/${locale}/volunteer`) && userRole !== 'volunteer' && userRole !== 'admin') {
+            return attachRefCookie(NextResponse.redirect(new URL(homeForRole, req.url)));
+        }
+        if (path.startsWith(`/${locale}/student`) && userRole !== 'student' && userRole !== 'admin') {
+            return attachRefCookie(NextResponse.redirect(new URL(homeForRole, req.url)));
+        }
     }
 
     // 5. Run next-intl middleware for localization on page routes only

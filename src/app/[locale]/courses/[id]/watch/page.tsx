@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
 import { useUser } from '@clerk/nextjs';
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 import { ArrowLeft, Lock, CheckCircle, Youtube, Video } from 'lucide-react';
 import SecureYouTubePlayer from '@/components/common/SecureYouTubePlayer';
 

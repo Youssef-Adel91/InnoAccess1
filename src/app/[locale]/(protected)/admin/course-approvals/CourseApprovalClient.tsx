@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
 import {
     CheckCircle, XCircle, Clock, GraduationCap, User,
     ChevronRight, Loader2, AlertTriangle, X,

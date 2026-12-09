@@ -1,22 +1,11 @@
 'use server';
 
-import { currentUser } from '@clerk/nextjs/server';
+import { assertRole } from '@/lib/viewer';
+import { TRAINER_OR_COMPANY_ROLES } from '@/lib/roles';
 
 async function verifyTrainerAccess() {
-    const user = await currentUser();
-    if (!user) throw new Error('Unauthorized - you must be signed in');
-
-    const email = user.emailAddresses[0]?.emailAddress || '';
-    const role = (user.publicMetadata?.role as string) || '';
-    const isSuperAdmin = email === 'youssef.adel.shehata1@gmail.com';
-    const allowedRoles = ['trainer', 'company', 'admin'];
-    const normalizedRole = role.toLowerCase();
-
-    if (!isSuperAdmin && !allowedRoles.includes(normalizedRole)) {
-        console.log(`[RBAC_REJECTED] UserID: ${user.id} | Role: ${role} | Email: ${email}`);
-        throw new Error('Unauthorized - insufficient permissions to manage courses');
-    }
-    return { userId: user.id };
+    const viewer = await assertRole(TRAINER_OR_COMPANY_ROLES, 'Unauthorized - insufficient permissions to manage courses');
+    return { userId: viewer.userId };
 }
 
 import { connectDB } from '@/lib/db';

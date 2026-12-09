@@ -24,7 +24,7 @@ export enum PaymentMethod {
  * Order Document Interface
  */
 export interface IOrder extends Document {
-    userId: Types.ObjectId;
+    userId: string;
     courseId: Types.ObjectId;
     amount: number;
     currency: string;
@@ -41,7 +41,7 @@ export interface IOrder extends Document {
 
     // Admin review
     rejectionReason?: string;
-    reviewedBy?: Types.ObjectId;
+    reviewedBy?: string;
     reviewedAt?: Date;
 
     /**
@@ -68,7 +68,7 @@ export interface IOrder extends Document {
 const OrderSchema = new Schema<IOrder>(
     {
         userId: {
-            type: Schema.Types.ObjectId,
+            type: String,
             ref: 'User',
             required: [true, 'User ID is required'],
         },
@@ -120,7 +120,7 @@ const OrderSchema = new Schema<IOrder>(
             type: String,
         },
         reviewedBy: {
-            type: Schema.Types.ObjectId,
+            type: String,
             ref: 'User',
         },
         reviewedAt: {

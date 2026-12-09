@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import { sendEmail } from '@/lib/mail';
 import User from '@/models/User';
@@ -10,16 +11,8 @@ import User from '@/models/User';
  */
 export async function POST(request: NextRequest) {
     try {
-        const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role) as string | undefined;
-
-        // Check admin authorization
-        if (!user || userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Unauthorized', code: 'UNAUTHORIZED' } },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
 
         const body = await request.json();
         const { subject, htmlContent } = body;

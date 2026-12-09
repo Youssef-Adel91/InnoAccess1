@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { Briefcase, GraduationCap, Eye, Zap, Shield, Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { getLocale, getTranslations } from "next-intl/server";

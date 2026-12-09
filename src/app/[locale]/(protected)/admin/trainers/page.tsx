@@ -13,11 +13,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminTrainersDirectoryPage() {
     const t = await getTranslations('AdminTrainers');
     const user = await currentUser();
-    const userRole = (user?.publicMetadata?.role) as string | undefined;
 
-    if (!user || userRole !== 'admin') {
-        redirect({ href: '/dashboard', locale: 'en' });
-    }
 
     await connectDB();
 
@@ -25,7 +21,9 @@ export default async function AdminTrainersDirectoryPage() {
     const users = await User.find({ role: UserRole.TRAINER }).lean();
 
     // Fetch their trainer profiles to get specialization and CV
-    const userIds = users.map((u) => u._id);
+    // TrainerProfile.userId and Course.trainerId are plain string refs (User._id), so a legacy
+    // ObjectId _id and a Clerk id are both looked up by their string form.
+    const userIds = users.map((u) => String(u._id));
     const profiles = await TrainerProfile.find({ userId: { $in: userIds } }).lean();
 
     // Map profiles by userId for O(1) lookup

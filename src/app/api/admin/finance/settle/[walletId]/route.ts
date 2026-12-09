@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import User from '@/models/User';
 import Wallet from '@/models/Wallet';
@@ -29,14 +30,8 @@ export async function POST(
     { params }: { params: Promise<{ walletId: string }> }
 ) {
     try {
-        const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role) as string | undefined;
-        if (!user || userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Admin access required', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
 
         const { walletId } = await params;
 
@@ -73,8 +68,8 @@ export async function POST(
         }
 
         const settledAmount = wallet.availableBalance;
-        const dbUser = await User.findOne({ email: user.emailAddresses?.[0]?.emailAddress });
-        const adminId       = dbUser?._id || new Types.ObjectId();
+        const dbUser = await User.findOne({ email: viewer.email });
+        const adminId       = String(dbUser?._id ?? viewer.userId);
 
         // ── Step 2: Transaction — all-or-nothing ──────────────────────────────
         const dbSession = await mongoose.startSession();

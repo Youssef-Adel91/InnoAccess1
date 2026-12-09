@@ -17,13 +17,14 @@ const EMBED_TOKEN_TTL_SECONDS = 2 * 60 * 60;
  * Playable lesson content for one course.
  *
  * Auth: a signed-in Clerk user who is enrolled in the course, the course's own
- * trainer, or an admin (publicMetadata.role === 'admin'). Everyone else gets
+ * trainer, or an admin (Clerk role admin). Everyone else gets
  * 401 (not signed in) or 403 (signed in, no access).
  *
  * Bunny videos are returned as a ready embed link. When BUNNY_EMBED_TOKEN_KEY is
  * set (Bunny Stream > Security > Embed view token authentication), the link is
  * signed and expires after EMBED_TOKEN_TTL_SECONDS.
  */
+// access: self: signed-in AND (enrolled OR course trainer OR admin), checked in handler
 export async function GET(
     _request: NextRequest,
     { params }: { params: Promise<{ id: string }> }

@@ -1,6 +1,8 @@
 'use server';
 
 import { currentUser } from '@clerk/nextjs/server';
+import { assertRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import User from '@/models/User';
 import { connectDB } from '@/lib/db';
 
@@ -287,11 +289,9 @@ export async function initPaymobPayment(
  */
 export async function approveManualPayment(orderId: string) {
     try {
+        await assertRole(ADMIN_ONLY);
         const user = await getAuthenticatedUser();
-
-        if (!user || user.role !== 'admin') {
-            throw new Error('Unauthorized');
-        }
+        if (!user) throw new Error('Unauthorized');
 
         await connectDB();
 
@@ -301,6 +301,8 @@ export async function approveManualPayment(orderId: string) {
         if (!order) {
             throw new Error('Order not found');
         }
+        // userId is a string ref; populate('userId') swaps in the user document at runtime.
+        const orderUser = order.userId as unknown as { _id?: unknown; email?: string; name?: string } | string;
 
         if (order.status !== OrderStatus.PENDING) {
             throw new Error('Order is not pending');
@@ -340,8 +342,8 @@ export async function approveManualPayment(orderId: string) {
 
         const splitResult = await executeRevenueSplit({
             orderId:               order._id as Types.ObjectId,
-            buyerId:               order.userId as Types.ObjectId,
-            trainerId:             courseDoc?.trainerId as Types.ObjectId,
+            buyerId:               order.userId,
+            trainerId:             courseDoc?.trainerId as string,
             courseId:              order.courseId as Types.ObjectId,
             amountCents:           order.amount,
             paymentMethod:         order.paymentMethod,
@@ -370,11 +372,11 @@ export async function approveManualPayment(orderId: string) {
         if (order.affiliateRef && order.affiliateRef.trim() !== '') {
             try {
                 const { attributeAffiliateCommission } = await import('@/lib/affiliateUtils');
-                const rawUserId = typeof order.userId === 'object' && order.userId && '_id' in order.userId ? order.userId._id : order.userId;
+                const rawUserId = typeof orderUser === 'object' && orderUser && '_id' in orderUser ? orderUser._id : orderUser;
                 const rawCourseId = typeof order.courseId === 'object' && order.courseId && '_id' in order.courseId ? order.courseId._id : order.courseId;
                 await attributeAffiliateCommission(
                     order._id as Types.ObjectId,
-                    rawUserId as Types.ObjectId,
+                    String(rawUserId),
                     rawCourseId as Types.ObjectId,
                     order.amount,
                     order.affiliateRef
@@ -401,11 +403,11 @@ export async function approveManualPayment(orderId: string) {
         });
 
         // Send approval email
-        if (order.userId && typeof order.userId === 'object' && 'email' in order.userId && order.userId.email) {
-            const userName = typeof order.userId === 'object' && 'name' in order.userId ? order.userId.name : 'User';
+        if (orderUser && typeof orderUser === 'object' && orderUser.email) {
+            const userName = (typeof orderUser === 'object' && orderUser.name) || 'User';
             const courseTitle = typeof order.courseId === 'object' && 'title' in order.courseId ? order.courseId.title : 'Course';
 
-            console.log(`📧 Preparing approval email for: ${order.userId.email}`);
+            console.log(`📧 Preparing approval email for: ${(orderUser as { email?: string }).email}`);
             console.log(`User: ${userName}, Course: ${courseTitle}`);
 
             const approvalEmailHtml = `
@@ -462,15 +464,15 @@ export async function approveManualPayment(orderId: string) {
             console.log('🔄 Calling sendEmail function...');
             try {
                 const emailSent = await sendEmail({
-                    to: order.userId.email as string,
+                    to: (orderUser as { email?: string }).email as string,
                     subject: `Payment Approved - Welcome to ${courseTitle}!`,
                     html: approvalEmailHtml,
                 });
 
                 if (emailSent) {
-                    console.log(`✅ Approval email sent successfully to ${order.userId.email}`);
+                    console.log(`✅ Approval email sent successfully to ${(orderUser as { email?: string }).email}`);
                 } else {
-                    console.error(`❌ Failed to send approval email to ${order.userId.email}`);
+                    console.error(`❌ Failed to send approval email to ${(orderUser as { email?: string }).email}`);
                 }
             } catch (emailError) {
                 console.error('❌ Error sending approval email:', emailError);
@@ -479,8 +481,8 @@ export async function approveManualPayment(orderId: string) {
             console.log('⚠️ Approval email not sent - conditions not met:');
             console.log('   - userId exists:', !!order.userId);
             console.log('   - userId is object:', typeof order.userId === 'object');
-            console.log('   - has email property:', order.userId && 'email' in order.userId);
-            console.log('   - email value:', order.userId && typeof order.userId === 'object' && 'email' in order.userId ? order.userId.email : 'N/A');
+            console.log('   - has email property:', orderUser && typeof orderUser === 'object' && 'email' in orderUser);
+            console.log('   - email value:', orderUser && typeof orderUser === 'object' && 'email' in orderUser ? orderUser.email : 'N/A');
         }
 
         console.log('✅ Manual payment approved:', orderId);
@@ -508,11 +510,9 @@ export async function approveManualPayment(orderId: string) {
  */
 export async function rejectManualPayment(orderId: string, reason: string) {
     try {
+        await assertRole(ADMIN_ONLY);
         const user = await getAuthenticatedUser();
-
-        if (!user || user.role !== 'admin') {
-            throw new Error('Unauthorized');
-        }
+        if (!user) throw new Error('Unauthorized');
 
         await connectDB();
 
@@ -522,6 +522,8 @@ export async function rejectManualPayment(orderId: string, reason: string) {
         if (!order) {
             throw new Error('Order not found');
         }
+        // userId is a string ref; populate('userId') swaps in the user document at runtime.
+        const orderUser = order.userId as unknown as { _id?: unknown; email?: string; name?: string } | string;
 
         if (order.status !== OrderStatus.PENDING) {
             throw new Error('Order is not pending');
@@ -543,8 +545,8 @@ export async function rejectManualPayment(orderId: string, reason: string) {
         });
 
         // Send rejection email
-        if (order.userId && typeof order.userId === 'object' && 'email' in order.userId && order.userId.email) {
-            const userName = typeof order.userId === 'object' && 'name' in order.userId ? order.userId.name : 'User';
+        if (orderUser && typeof orderUser === 'object' && orderUser.email) {
+            const userName = (typeof orderUser === 'object' && orderUser.name) || 'User';
             const courseTitle = typeof order.courseId === 'object' && 'title' in order.courseId ? order.courseId.title : 'Course';
 
             const rejectionEmailHtml = `
@@ -594,12 +596,12 @@ export async function rejectManualPayment(orderId: string, reason: string) {
             `;
 
             await sendEmail({
-                to: order.userId.email as string,
+                to: (orderUser as { email?: string }).email as string,
                 subject: `Payment Rejected - ${courseTitle}`,
                 html: rejectionEmailHtml,
             });
 
-            console.log(`✅ Rejection email sent to ${order.userId.email}`);
+            console.log(`✅ Rejection email sent to ${(orderUser as { email?: string }).email}`);
         }
 
         console.log('✅ Manual payment rejected:', orderId);
@@ -723,7 +725,7 @@ export async function verifyPaymentStatus(orderId: string) {
                 // attributeAffiliateCommission guarantees no double-commission.
                 await attributeAffiliateCommission(
                     order._id as Types.ObjectId,
-                    order.userId as Types.ObjectId,
+                    String(order.userId),
                     order.courseId as Types.ObjectId,
                     order.amount,
                     order.affiliateRef ?? null

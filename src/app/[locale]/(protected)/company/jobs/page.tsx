@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { redirect, useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { useRouter } from '@/i18n/navigation';
+import { Link } from '@/i18n/navigation';
 import Image from 'next/image';
 import { Plus, ExternalLink, Eye, FileText, Edit2, Trash2, Briefcase } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -35,11 +35,7 @@ export default function CompanyJobsPage() {
     }, []);
 
     useEffect(() => {
-        if ((isLoaded && !isSignedIn) || (isSignedIn && (user?.publicMetadata?.role as string) !== 'company')) {
-            redirect('/dashboard');
-        }
-
-        if (status === 'authenticated' && (user?.publicMetadata?.role as string) === 'company') {
+        if (isLoaded && isSignedIn) {
             fetchJobs();
         }
     }, [isLoaded, isSignedIn, filter]);

@@ -1,33 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
 import LedgerEntry, { LedgerEntryType } from '@/models/LedgerEntry';
 import Wallet from '@/models/Wallet';
 import TrainerPayout from '@/models/TrainerPayout';
 import { PayoutMethod, PayoutStatus } from '@/models/Payout';
 import mongoose, { Types } from 'mongoose';
+import { requireRole, resolveMongoUser } from '@/lib/viewer';
+import { TRAINER_ROLES } from '@/lib/roles';
 
 const MIN_PAYOUT_AMOUNT = process.env.MIN_PAYOUT_AMOUNT ? parseInt(process.env.MIN_PAYOUT_AMOUNT) : 100;
 const VALID_METHODS: PayoutMethod[] = [PayoutMethod.VODAFONE_CASH, PayoutMethod.INSTAPAY];
 
 export async function POST(req: NextRequest) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Authentication required', code: 'UNAUTHORIZED' } },
-                { status: 401 }
-            );
-        }
-
-        if (session.user.role !== 'trainer') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Trainers only', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(TRAINER_ROLES);
+        if (errorResponse) return errorResponse;
 
         const body = await req.json() as { amount?: unknown; method?: unknown; accountNumber?: unknown };
         const { amount, method, accountNumber } = body;
@@ -55,8 +42,15 @@ export async function POST(req: NextRequest) {
         }
 
         await connectDB();
-
-        const trainerId = new Types.ObjectId(session.user.id);
+        const mongoUser = await resolveMongoUser(viewer);
+        if (!mongoUser) {
+            return NextResponse.json(
+                { success: false, error: { message: 'User profile not found', code: 'NOT_FOUND' } },
+                { status: 404 }
+            );
+        }
+        const rawId = (mongoUser._id).toString();
+        const trainerId = rawId;
         const now = new Date();
 
         // ── Step 1: Lazy unlock ───────────────────

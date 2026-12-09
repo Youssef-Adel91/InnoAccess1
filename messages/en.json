@@ -762,5 +762,13 @@
         "noCertificatesTitle": "No certificates yet",
         "noCertificatesBody": "Certificates will appear here when you complete a course.",
         "issued": "Issued:"
+    },
+    "Roles": {
+        "student": "Student",
+        "trainer": "Trainer",
+        "pendingTrainer": "Trainer (pending approval)",
+        "company": "Company",
+        "volunteer": "Volunteer",
+        "admin": "Admin"
     }
 }

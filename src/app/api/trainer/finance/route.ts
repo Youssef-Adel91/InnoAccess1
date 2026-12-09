@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import type { Role } from '@/lib/roles';
+
+// Company-authored courses earn through the same ledger.
+const TRAINER_FINANCE_ROLES: readonly Role[] = ['trainer', 'company', 'admin'];
 
 import { connectDB } from '@/lib/db';
 import LedgerEntry, { LedgerEntryType } from '@/models/LedgerEntry';
@@ -8,29 +12,10 @@ import { Types } from 'mongoose';
 
 export async function GET() {
     try {
-        const user = await currentUser();
-        if (!user) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Authentication required', code: 'UNAUTHORIZED' } },
-                { status: 401 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(TRAINER_FINANCE_ROLES);
+        if (errorResponse) return errorResponse;
 
-        const email = user.emailAddresses[0]?.emailAddress || '';
-        const role = (user.publicMetadata?.role as string) || '';
-        const isSuperAdmin = email === 'youssef.adel.shehata1@gmail.com';
-        const allowedRoles = ['trainer', 'company', 'admin'];
-        const normalizedRole = role.toLowerCase();
-
-        if (!isSuperAdmin && !allowedRoles.includes(normalizedRole)) {
-            console.log(`[RBAC_REJECTED] UserID: ${user.id} | Role: ${role} | Email: ${email}`);
-            return NextResponse.json(
-                { success: false, error: { message: 'Trainers only', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
-
-        const userId = user.id;
+        const userId = viewer.userId;
         await connectDB();
 
         const trainerId = userId;

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import TrainerProfile from '@/models/TrainerProfile';
 
@@ -21,15 +22,8 @@ import TrainerProfile from '@/models/TrainerProfile';
  */
 export async function GET(req: NextRequest) {
     try {
-        const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role) as string | undefined;
-
-        if (!user || userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Admin access required', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
 
         await connectDB();
 
@@ -59,10 +53,10 @@ export async function GET(req: NextRequest) {
                 {
                     $lookup: {
                         from:         'users',
-                        localField:   'userId',
-                        foreignField: '_id',
-                        as:           'user',
+                        let:          { uid: '$userId' },
+                        // Compare as strings: legacy users' _id is a raw ObjectId, Clerk users' a string.
                         pipeline: [
+                            { $match: { $expr: { $eq: [{ $toString: '$_id' }, '$$uid'] } } },
                             {
                                 $project: {
                                     name:             1,
@@ -73,6 +67,7 @@ export async function GET(req: NextRequest) {
                                 },
                             },
                         ],
+                        as: 'user',
                     },
                 },
                 // A TrainerProfile without a User record is orphaned data — skip it

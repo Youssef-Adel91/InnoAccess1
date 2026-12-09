@@ -44,7 +44,7 @@ export interface IJob extends Document {
     title: string;
     description: string;
     requirements: string[];
-    companyId: Types.ObjectId;
+    companyId: string;
     salary: ISalary;
     location: string;
     type: JobType;
@@ -107,7 +107,7 @@ const JobSchema = new Schema<IJob>(
             },
         },
         companyId: {
-            type: Schema.Types.ObjectId,
+            type: String,
             ref: 'User',
             required: [true, 'Company ID is required'],
         },

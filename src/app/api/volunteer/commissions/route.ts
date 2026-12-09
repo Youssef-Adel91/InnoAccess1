@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { VOLUNTEER_ROLES } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import User from '@/models/User';
 import Commission, { CommissionStatus } from '@/models/Commission';
@@ -17,32 +18,26 @@ import { getCommissionTier } from '@/lib/affiliateUtils';
  * any "pending" commissions whose 14-day lock period has expired into
  * "available" status, then updates the wallet balances accordingly.
  *
- * Auth: Volunteer role only (using Clerk currentUser).
+ * Auth: Volunteer role only (lib/authz requireRole).
  */
 export async function GET() {
     try {
-        const clerkUser = await currentUser();
+        const { viewer, errorResponse } = await requireRole(VOLUNTEER_ROLES);
+        if (errorResponse) return errorResponse;
 
-        if (!clerkUser) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Authentication required', code: 'UNAUTHORIZED' } },
-                { status: 401 }
-            );
-        }
-
-        const email = clerkUser.emailAddresses[0]?.emailAddress?.toLowerCase().trim();
+        const email = viewer.email;
         await connectDB();
 
         const user = await User.findOne({ email }).select('_id role');
 
-        if (!user || (user.role !== 'volunteer' && user.role !== 'admin')) {
+        if (!user) {
             return NextResponse.json(
-                { success: false, error: { message: 'Volunteers only', code: 'FORBIDDEN' } },
-                { status: 403 }
+                { success: false, error: { message: 'User not found', code: 'NOT_FOUND' } },
+                { status: 404 }
             );
         }
 
-        const volunteerId = user._id;
+        const volunteerId = String(user._id);
         const now = new Date();
 
         // ── Step 1: Lazy unlock ───────────────────────────────────────────────

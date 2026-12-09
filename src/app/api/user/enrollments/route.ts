@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { STUDENT_ROLES } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import Course from '@/models/Course';
 import Enrollment from '@/models/Enrollment';
@@ -15,22 +16,10 @@ Course; Enrollment; User; Category;
  */
 export async function GET(request: NextRequest) {
     try {
-        const clerkUser = await currentUser();
+        const { viewer, errorResponse } = await requireRole(STUDENT_ROLES);
+        if (errorResponse) return errorResponse;
 
-        if (!clerkUser) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Authentication required',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 401 }
-            );
-        }
-
-        const email = clerkUser.emailAddresses[0]?.emailAddress?.toLowerCase().trim();
+        const email = viewer.email;
         await connectDB();
 
         const mongoUser = await User.findOne({ email });

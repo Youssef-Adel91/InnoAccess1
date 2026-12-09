@@ -13,6 +13,7 @@ import { NextResponse } from 'next/server';
  */
 export const runtime = 'edge';
 
+// access: public: trainer-registration CV upload (PDF, size capped)
 export async function POST(request: Request): Promise<Response> {
     const { searchParams } = new URL(request.url);
     const filename = searchParams.get('filename');

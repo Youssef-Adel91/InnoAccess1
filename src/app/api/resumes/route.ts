@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { requireRoleWithMongoUser } from '@/lib/viewer';
+import { STUDENT_ROLES as RESUME_ROLES } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import Resume, { MAX_RESUMES_PER_USER } from '@/models/Resume';
 import { Types } from 'mongoose';
@@ -24,18 +24,13 @@ import { Types } from 'mongoose';
  */
 export async function GET(req: NextRequest) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Authentication required', code: 'UNAUTHORIZED' } },
-                { status: 401 }
-            );
-        }
+        const { mongoUser, errorResponse } = await requireRoleWithMongoUser(RESUME_ROLES);
+        if (errorResponse) return errorResponse;
+        const session = { user: { id: String(mongoUser._id), name: mongoUser.name, email: mongoUser.email } };
 
         await connectDB();
 
-        const userId = new Types.ObjectId(session.user.id);
+        const userId = String(session.user.id);
 
         /**
          * Projection — include only the fields needed for the "My Resumes" list card:
@@ -141,18 +136,13 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Authentication required', code: 'UNAUTHORIZED' } },
-                { status: 401 }
-            );
-        }
+        const { mongoUser, errorResponse } = await requireRoleWithMongoUser(RESUME_ROLES);
+        if (errorResponse) return errorResponse;
+        const session = { user: { id: String(mongoUser._id), name: mongoUser.name, email: mongoUser.email } };
 
         await connectDB();
 
-        const userId = new Types.ObjectId(session.user.id);
+        const userId = String(session.user.id);
 
         // ── Enforce 3-resume hard limit ───────────────────────────────────────
         const existingCount = await Resume.countDocuments({ userId });

@@ -3,14 +3,15 @@
 import { formatCurrency } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { useRouter, useParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
 import { getCourseForManagement, addModule, publishCourse, deleteModule, deleteVideo, updateModule } from '@/app/actions/courseManagement';
 import { saveLessonVideo } from '@/app/actions/bunnyUpload';
 import { VideoUploader } from '@/components/trainer/VideoUploader';
 import { YouTubeUploader } from '@/components/trainer/YouTubeUploader';
 import LiveCourseManagement from '@/components/trainer/LiveCourseManagement';
 import { ArrowLeft, Plus, ChevronDown, ChevronUp, Video, CheckCircle, Clock, XCircle, Trash2, Edit2, Youtube, Upload, Share2 } from 'lucide-react';
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 import { useTranslations, useLocale } from 'next-intl';
 
 type CourseStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'PUBLISHED' | 'REJECTED';
@@ -84,16 +85,9 @@ export default function ManageCoursePage() {
     const [addingModule, setAddingModule] = useState(false);
 
     // Check authorization — both trainer and company can manage their courses
-    useEffect(() => {
-        if (!isLoaded) return;
-        if (!isSignedIn || !['trainer', 'company'].includes((user?.publicMetadata?.role as string))) {
-            router.push('/');
-        }
-    }, [isLoaded, isSignedIn, router, user]);
-
     // Fetch course — allowed for trainer and company
     useEffect(() => {
-        if ((user?.publicMetadata?.role as string) === 'trainer' || (user?.publicMetadata?.role as string) === 'company') {
+        if (isSignedIn) {
             fetchCourse();
         }
     }, [isSignedIn, courseId]);
@@ -335,7 +329,7 @@ export default function ManageCoursePage() {
         );
     }
 
-    if (!isSignedIn || !['trainer', 'company'].includes((user?.publicMetadata?.role as string)) || !course) {
+    if (!isSignedIn || !course) {
         return null;
     }
 

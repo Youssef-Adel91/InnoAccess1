@@ -108,7 +108,7 @@ export interface ICertification {
  *   the UI shows a "Regenerate PDF" prompt when `updatedAt > lastExportedAt`.
  */
 export interface IResume extends Document {
-    userId:           Types.ObjectId;
+    userId:           string;
     title:            string;
     direction:        'ltr' | 'rtl'; // LTR = English resume, RTL = Arabic resume
     isDefault:        boolean;
@@ -206,7 +206,7 @@ const CertificationSchema = new Schema<ICertification>(
 const ResumeSchema = new Schema<IResume>(
     {
         userId: {
-            type:     Schema.Types.ObjectId,
+            type: String,
             ref:      'User',
             required: [true, 'User ID is required'],
             index:    true,

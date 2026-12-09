@@ -1,8 +1,9 @@
 'use client';
 
 import { Suspense, useEffect, useState, useRef } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
+import { Link } from '@/i18n/navigation';
 
 // 1. Component that uses useSearchParams (MUST be wrapped in Suspense)
 function VerifyEmailForm() {

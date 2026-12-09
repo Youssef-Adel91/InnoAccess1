@@ -19,6 +19,7 @@ const resendAttempts = new Map<string, { count: number; resetAt: number }>();
  * POST /api/auth/resend-verification
  * Resend verification OTP
  */
+// access: public: pre-auth
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json();

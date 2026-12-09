@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { z } from 'zod';
 import { connectDB } from '@/lib/db';
 import Job, { JobType, JobEmploymentType, JobStatus } from '@/models/Job';
-import User from '@/models/User';
-import { authOptions } from '@/lib/auth';
+import { requireRole, resolveMongoUser } from '@/lib/viewer';
+import { COMPANY_ROLES } from '@/lib/roles';
 
 /**
  * Zod Schema for Job Creation with Server-Side Validation
@@ -35,39 +34,13 @@ const createJobSchema = z.object({
  */
 export async function POST(request: NextRequest) {
     try {
-        console.log('📝 POST /api/company/jobs - Start');
-        const session = await getServerSession(authOptions);
-
-        console.log('👤 Session:', {
-            exists: !!session,
-            userId: session?.user?.id,
-            role: session?.user?.role,
-        });
-
-        // Check authentication and role
-        if (!session || session.user.role !== 'company') {
-            console.log('❌ Unauthorized');
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Unauthorized - Company access required',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 401 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(COMPANY_ROLES);
+        if (errorResponse) return errorResponse;
 
         await connectDB();
-        console.log('✅ Database connected');
 
-        // Verify company is approved
-        const company = await User.findById(session.user.id);
-        console.log('🏢 Company found:', !!company, 'Approved:', company?.isApproved);
-
-        if (!company || !company.isApproved) {
-            console.log('❌ Company not approved');
+        const company = await resolveMongoUser(viewer);
+        if (!company || (viewer.role === 'company' && !company.isApproved)) {
             return NextResponse.json(
                 {
                     success: false,
@@ -111,7 +84,7 @@ export async function POST(request: NextRequest) {
             const job = await Job.create({
                 ...jobData,
                 type: jobData.location as JobType,
-                companyId: session.user.id,
+                companyId: company._id,
             });
             console.log('✅ Job created:', job._id);
 
@@ -154,38 +127,20 @@ export async function POST(request: NextRequest) {
  */
 export async function GET(request: NextRequest) {
     try {
-        console.log('🔍 GET /api/company/jobs - Start');
-        const session = await getServerSession(authOptions);
-
-        console.log('👤 Session:', {
-            exists: !!session,
-            userId: session?.user?.id,
-            role: session?.user?.role,
-        });
-
-        if (!session || session.user.role !== 'company') {
-            console.log('❌ Unauthorized - no session or not company');
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Unauthorized',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 401 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(COMPANY_ROLES);
+        if (errorResponse) return errorResponse;
 
         await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
+        if (!mongoUser) {
+            return NextResponse.json({ success: true, data: { jobs: [] } });
+        }
 
         const { searchParams } = new URL(request.url);
         const statusFilter = searchParams.get('status') || 'all';
 
-        console.log('🔎 Filter:', statusFilter);
-
         // Build query
-        const query: any = { companyId: session.user.id };
+        const query: any = viewer.role === 'admin' ? {} : { companyId: mongoUser._id };
 
         if (statusFilter !== 'all') {
             query.status = statusFilter;

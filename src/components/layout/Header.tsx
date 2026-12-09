@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 //     next-intl's usePathname strips the locale prefix so router.replace receives
 //     the bare path (e.g. '/about') and prepends the new locale correctly.
 import { Link, useRouter, usePathname } from '@/i18n/navigation';
+import { normalizeRole } from '@/lib/roles';
 import {
     Briefcase,
     GraduationCap,
@@ -95,7 +96,7 @@ export function Header({ locale = 'en' }: HeaderProps) {
     const pathname = usePathname();
     const { user, isLoaded, isSignedIn } = useUser();
     const { signOut } = useClerk();
-    const userRole = (user?.publicMetadata as { role?: string })?.role;
+    const userRole = normalizeRole(user?.publicMetadata?.role);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [pendingCount, setPendingCount] = useState(0);
 

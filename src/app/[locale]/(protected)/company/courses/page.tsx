@@ -4,8 +4,8 @@ import { useLocale } from 'next-intl';
 import { formatCurrency } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { useRouter } from '@/i18n/navigation';
+import { Link } from '@/i18n/navigation';
 import { getCreatorCourses } from '@/app/actions/courseManagement';
 import { Plus, BookOpen, Users, Video, Trash2 } from 'lucide-react';
 
@@ -35,12 +35,7 @@ export default function CompanyCoursesDashboard() {
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (!isLoaded) return;
-        if (!isSignedIn || (user?.publicMetadata?.role as string) !== 'company') router.push('/');
-    }, [isLoaded, isSignedIn, router, user]);
-
-    useEffect(() => {
-        if ((user?.publicMetadata?.role as string) === 'company') fetchCourses();
+        fetchCourses();
     }, [isLoaded, isSignedIn, user]);
 
     const fetchCourses = async () => {
@@ -88,8 +83,6 @@ export default function CompanyCoursesDashboard() {
         );
     }
 
-    if (!isSignedIn || (user?.publicMetadata?.role as string) !== 'company') return null;
-
     return (
         <div className="min-h-screen bg-gray-50 py-8">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -97,7 +90,7 @@ export default function CompanyCoursesDashboard() {
                 <div className="mb-8 flex items-center justify-between">
                     <div>
                         <h1 className="text-3xl font-bold text-gray-900">My Courses</h1>
-                        <p className="mt-1 text-gray-600">Manage training content published by {session.user.name}</p>
+                        <p className="mt-1 text-gray-600">Manage training content published by {user?.fullName}</p>
                     </div>
                     <Link
                         href="/company/courses/new"

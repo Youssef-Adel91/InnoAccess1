@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import User from '@/models/User';
 import Expense, { ExpenseCategory } from '@/models/Expense';
@@ -23,14 +25,8 @@ import { Types } from 'mongoose';
  */
 export async function GET(req: NextRequest) {
     try {
-        const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role) as string | undefined;
-        if (!user || userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Admin access required', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
 
         await connectDB();
 
@@ -56,10 +52,12 @@ export async function GET(req: NextRequest) {
                 {
                     $lookup: {
                         from:         'users',
-                        localField:   'addedBy',
-                        foreignField: '_id',
-                        as:           'addedByUser',
-                        pipeline: [{ $project: { name: 1, email: 1 } }],
+                        let: { uid: '$addedBy' },
+                        pipeline: [
+                            { $match: { $expr: { $eq: [{ $toString: '$_id' }, '$$uid'] } } },
+                            { $project: { name: 1, email: 1 } },
+                        ],
+                        as: 'addedByUser',
                     },
                 },
                 { $unwind: { path: '$addedByUser', preserveNullAndEmptyArrays: true } },
@@ -132,14 +130,8 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
     try {
-        const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role) as string | undefined;
-        if (!user || userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Admin access required', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
 
         await connectDB();
 
@@ -188,8 +180,8 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        const dbUser = await User.findOne({ email: user.emailAddresses?.[0]?.emailAddress });
-        const adminId = dbUser?._id || new Types.ObjectId();
+        const dbUser = await User.findOne({ email: viewer.email });
+        const adminId = String(dbUser?._id ?? viewer.userId);
         const trimmedDescription = (description as string).trim();
 
         // ── Create LedgerEntry first, then Expense with ledgerEntryId ref ─────

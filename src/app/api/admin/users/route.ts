@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import User, { UserRole } from '@/models/User';
 
@@ -23,14 +25,8 @@ import User, { UserRole } from '@/models/User';
 export async function GET(request: NextRequest) {
     try {
         // Auth guard: admins only
-        const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role) as string | undefined;
-        if (!user || userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Forbidden', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
 
         const { searchParams } = new URL(request.url);
         const emailRaw = searchParams.get('email');
@@ -111,14 +107,8 @@ export async function GET(request: NextRequest) {
  */
 export async function PATCH(request: NextRequest) {
     try {
-        const authUser = await currentUser();
-        const userRole = (authUser?.publicMetadata?.role) as string | undefined;
-        if (!authUser || userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Forbidden', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
 
         const body = await request.json();
         const email = (body.email as string)?.trim().toLowerCase();
@@ -150,7 +140,7 @@ export async function PATCH(request: NextRequest) {
         dbUser.isActive = true;
         await dbUser.save();
 
-        console.log(`[Admin] Reactivated ghost account for: ${email} by admin ${authUser.emailAddresses?.[0]?.emailAddress}`);
+        console.log(`[Admin] Reactivated ghost account for: ${email} by admin ${viewer.email}`);
 
         return NextResponse.json({
             success: true,

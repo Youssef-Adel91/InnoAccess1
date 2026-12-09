@@ -2,12 +2,12 @@
 
 import { useState, useEffect } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
 import { createCourse, getAllCategories } from '@/app/actions/courseManagement';
 import { uploadCourseThumbnail } from '@/app/actions/uploadCourseThumbnail';
 import { CourseType } from '@/types/course';
 import { ArrowLeft, Upload, Banknote, Video, Calendar } from 'lucide-react';
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 
 interface Category {
     _id: string;
@@ -53,9 +53,6 @@ export default function CreateCoursePage() {
     // Check authorization
     useEffect(() => {
         if (!isLoaded) return;
-        if (!isSignedIn || (user?.publicMetadata?.role as string) !== 'trainer') {
-            router.push('/');
-        }
     }, [isLoaded, isSignedIn, router, user]);
 
     // Fetch categories
@@ -152,10 +149,6 @@ export default function CreateCoursePage() {
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
             </div>
         );
-    }
-
-    if (!isSignedIn || (user?.publicMetadata?.role as string) !== 'trainer') {
-        return null;
     }
 
     return (

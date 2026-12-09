@@ -1,27 +1,20 @@
+import { requirePageRole } from '@/lib/viewer';
+import { ROLES } from '@/lib/roles';
+
 /**
- * Protected Routes Layout (pass-through)
- *
- * This route group covers all authenticated routes:
- * /[locale]/admin, /[locale]/dashboard, /[locale]/company, etc.
- *
- * ─── Architecture note ────────────────────────────────────────────────────────
- * This layout is nested INSIDE src/app/[locale]/layout.tsx, which already
- * provides everything needed:
- *  ✓  <html lang dir>          (locale-aware)
- *  ✓  <body>
- *  ✓  NextIntlClientProvider   (correct locale messages loaded)
- *  ✓  SessionProvider          (NextAuth session context)
- *  ✓  Header + Footer
- *
- * This file is therefore a transparent pass-through — it exists only to
- * define the (protected) route group boundary so Next.js can apply
- * role-based middleware to it without affecting the URL structure.
- * The parentheses make this a route group: the segment does NOT appear in URLs.
+ * Base gate for every route in the (protected) group: signed in (else login),
+ * has a role (else onboarding). Nested layouts narrow it to the roles allowed
+ * for their subtree. Role is read server-side from the same viewer helper the
+ * API uses, so no page renders before this has run.
  */
-export default function ProtectedLayout({
+export default async function ProtectedLayout({
     children,
+    params,
 }: {
     children: React.ReactNode;
+    params: Promise<{ locale: string }>;
 }) {
+    const { locale } = await params;
+    await requirePageRole(ROLES, locale);
     return <>{children}</>;
 }

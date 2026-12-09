@@ -2,11 +2,11 @@
 
 import { useState, useEffect } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
 import { createCourse, getAllCategories } from '@/app/actions/courseManagement';
 import { CourseType } from '@/types/course';
 import { ArrowLeft, Upload, Banknote, Video, Calendar } from 'lucide-react';
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 
 interface Category {
     _id: string;
@@ -46,11 +46,6 @@ export default function CompanyCreateCoursePage() {
             prev.includes(role) ? prev.filter(r => r !== role) : [...prev, role]
         );
     };
-
-    useEffect(() => {
-        if (!isLoaded) return;
-        if (!isSignedIn || (user?.publicMetadata?.role as string) !== 'company') router.push('/');
-    }, [isLoaded, isSignedIn, router, user]);
 
     useEffect(() => {
         getAllCategories().then((r) => {
@@ -127,8 +122,6 @@ export default function CompanyCreateCoursePage() {
             </div>
         );
     }
-
-    if (!isSignedIn || (user?.publicMetadata?.role as string) !== 'company') return null;
 
     return (
         <div className="min-h-screen bg-gray-50 py-8">

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import LedgerEntry from '@/models/LedgerEntry';
 
@@ -18,14 +19,8 @@ import LedgerEntry from '@/models/LedgerEntry';
  */
 export async function GET(req: NextRequest) {
     try {
-        const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role) as string | undefined;
-        if (!user || userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Admin access required', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
 
         await connectDB();
 
@@ -50,11 +45,14 @@ export async function GET(req: NextRequest) {
                 // Optionally join user for TRAINER/VOLUNTEER entries
                 {
                     $lookup: {
-                        from:         'users',
-                        localField:   'userId',
-                        foreignField: '_id',
-                        as:           'user',
-                        pipeline: [{ $project: { name: 1, email: 1, role: 1 } }],
+                        from: 'users',
+                        let:  { uid: '$userId' },
+                        // Compare as strings: legacy users' _id is a raw ObjectId, Clerk users' a string.
+                        pipeline: [
+                            { $match: { $expr: { $eq: [{ $toString: '$_id' }, '$$uid'] } } },
+                            { $project: { name: 1, email: 1, role: 1 } },
+                        ],
+                        as: 'user',
                     },
                 },
                 { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } },

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import Payout, { PayoutStatus } from '@/models/Payout';
 
@@ -18,15 +19,8 @@ import Payout, { PayoutStatus } from '@/models/Payout';
  */
 export async function GET(req: NextRequest) {
     try {
-        const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role) as string | undefined;
-
-        if (!user || userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Admin access required', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
 
         await connectDB();
 
@@ -54,18 +48,17 @@ export async function GET(req: NextRequest) {
                 {
                     $lookup: {
                         from:     'users',
-                        localField:   'volunteerId',
-                        foreignField: '_id',
-                        as:           'volunteer',
+                        let: { uid: '$volunteerId' },
+                        // Compare as strings: legacy users' _id is a raw ObjectId.
                         pipeline: [
-                            {
-                                $project: {
+                            { $match: { $expr: { $eq: [{ $toString: '$_id' }, '$$uid'] } } },
+                            { $project: {
                                     name:          1,
                                     email:         1,
                                     affiliateCode: 1,
-                                },
-                            },
+                                } },
                         ],
+                        as: 'volunteer',
                     },
                 },
                 { $unwind: { path: '$volunteer', preserveNullAndEmptyArrays: true } },
@@ -74,10 +67,12 @@ export async function GET(req: NextRequest) {
                 {
                     $lookup: {
                         from:     'users',
-                        localField:   'processedBy',
-                        foreignField: '_id',
-                        as:           'processor',
-                        pipeline: [{ $project: { name: 1, email: 1 } }],
+                        let: { uid: '$processedBy' },
+                        pipeline: [
+                            { $match: { $expr: { $eq: [{ $toString: '$_id' }, '$$uid'] } } },
+                            { $project: { name: 1, email: 1 } },
+                        ],
+                        as: 'processor',
                     },
                 },
                 {
