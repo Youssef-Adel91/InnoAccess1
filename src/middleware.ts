@@ -14,6 +14,7 @@ const isPublicRoute = createRouteMatcher([
     '/:locale/jobs',
     '/:locale/jobs/(.*)',
     '/:locale/about',
+    '/:locale/features',
     '/:locale/contact',
     '/:locale/privacy',
     '/:locale/terms',
