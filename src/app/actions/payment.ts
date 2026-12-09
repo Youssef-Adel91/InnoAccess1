@@ -208,12 +208,16 @@ export async function initPaymobPayment(
             affiliateRef,  // undefined if no referral cookie
         });
 
-        // Prepare billing data
+        // Prepare billing data. Paymob accepts 'NA' for unknown fields; never send
+        // invented contact details on a real payment.
+        if (!user.email) {
+            throw new Error('An email address is required to pay online');
+        }
         const billingData: BillingData = {
-            email: user.email || 'student@innoaccess.com',
+            email: user.email,
             first_name: user.name?.split(' ')[0] || 'Student',
             last_name: user.name?.split(' ').slice(1).join(' ') || 'User',
-            phone_number: phoneNumber || '+20100000000',
+            phone_number: phoneNumber || 'NA',
             city: 'Cairo',
             country: 'EG',
         };

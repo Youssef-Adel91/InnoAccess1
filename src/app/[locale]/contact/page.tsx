@@ -3,6 +3,7 @@
 import { Mail, Phone, MapPin, MessageSquare, CheckCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { CONTACT_EMAIL, CONTACT_PHONE } from '@/lib/constants';
 
 export default function ContactPage() {
     const t = useTranslations('Contact');
@@ -71,27 +72,37 @@ export default function ContactPage() {
                                 <div className="flex-shrink-0">
                                     <Mail className="h-6 w-6 text-blue-600" aria-hidden="true" />
                                 </div>
-                                <div className="ml-4">
+                                <div className="ms-4">
                                     <h3 className="text-sm font-semibold text-gray-900">{t('email')}</h3>
-                                    <p className="mt-1 text-gray-600">support@innoaccess.com</p>
+                                    <p className="mt-1 text-gray-700">
+                                        <a href={`mailto:${CONTACT_EMAIL}`} className="underline hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700 rounded">
+                                            {CONTACT_EMAIL}
+                                        </a>
+                                    </p>
                                 </div>
                             </div>
 
+                            {CONTACT_PHONE && (
                             <div className="flex items-start">
                                 <div className="flex-shrink-0">
                                     <Phone className="h-6 w-6 text-blue-600" aria-hidden="true" />
                                 </div>
-                                <div className="ml-4">
+                                <div className="ms-4">
                                     <h3 className="text-sm font-semibold text-gray-900">{t('phone')}</h3>
-                                    <p className="mt-1 text-gray-600">+20 123 456 7890</p>
+                                    <p className="mt-1 text-gray-700">
+                                        <a href={`tel:${CONTACT_PHONE}`} dir="ltr" className="underline hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700 rounded">
+                                            {CONTACT_PHONE}
+                                        </a>
+                                    </p>
                                 </div>
                             </div>
+                            )}
 
                             <div className="flex items-start">
                                 <div className="flex-shrink-0">
                                     <MapPin className="h-6 w-6 text-blue-600" aria-hidden="true" />
                                 </div>
-                                <div className="ml-4">
+                                <div className="ms-4">
                                     <h3 className="text-sm font-semibold text-gray-900">{t('office')}</h3>
                                     <p className="mt-1 text-gray-600 whitespace-pre-line">
                                         {t('address')}
