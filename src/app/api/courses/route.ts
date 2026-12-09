@@ -1,12 +1,20 @@
-import { clerkClient } from '@clerk/nextjs/server';
 import { NextRequest, NextResponse } from 'next/server';
+import { Types } from 'mongoose';
 import { getServerSession } from 'next-auth';
 import { z } from 'zod';
 import { connectDB } from '@/lib/db';
 import Course from '@/models/Course';
-import '@/models/Category';
+import Category from '@/models/Category';
 import '@/models/User';
 import { authOptions } from '@/lib/auth';
+import { getViewer, courseAudienceRole } from '@/lib/viewer';
+import {
+    PUBLISHED_COURSE_FILTER,
+    PUBLIC_COURSE_LIST_PROJECTION,
+    PUBLIC_CATEGORY_SELECT,
+    allowedRolesClause,
+    attachPublicTrainers,
+} from '@/lib/publicCourse';
 
 /**
  * Course Creation Schema
@@ -51,7 +59,13 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(request: NextRequest) {
     const maxRetries = 3;
-    let lastError: any;
+
+    // ── Parse and bound the query string ─────────────────────────────────
+    const { searchParams } = new URL(request.url);
+    const search = searchParams.get('search')?.trim().slice(0, 100) || '';
+    const category = searchParams.get('category');
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '12', 10) || 12));
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
@@ -64,97 +78,61 @@ export async function GET(request: NextRequest) {
 
             await connectDB();
 
-            const { searchParams } = new URL(request.url);
-            const search = searchParams.get('search');
-            const category = searchParams.get('category');
-            const page = parseInt(searchParams.get('page') || '1');
-            const limit = parseInt(searchParams.get('limit') || '12');
+            const viewer = await getViewer();
+            const audience = courseAudienceRole(viewer);
 
-            const session = await getServerSession(authOptions);
-            const userRole = session?.user?.role || 'user';
-
-            // ── Base query ────────────────────────────────────────────────────
-            // After the sync-course-status migration both fields are always in
-            // sync, but we keep isPublished as a defensive double-lock.
-            const query: any = {
-                status:      'PUBLISHED',
-                isPublished: true,
-                // Defensive guard: never surface soft-deleted courses.
-                // Legacy courses that predate this field will have it undefined,
-                // which correctly evaluates to "not equal to true".
-                isDeleted: { $ne: true },
-            };
-
+            // ── Base query: published and not soft-deleted, enforced here ─────
+            const query: any = { ...PUBLISHED_COURSE_FILTER };
             const andClauses: any[] = [];
 
-            // ── Role filter ───────────────────────────────────────────────────
-            // Courses are visible if:
-            //   a) allowedRoles does not exist on the document (legacy course, open to all), OR
-            //   b) allowedRoles is an empty array (explicitly open to all), OR
-            //   c) allowedRoles explicitly contains the current user's role.
-            //
-            // NOTE: { $size: 0 } does NOT match a missing field — that case is
-            // handled separately by { $exists: false }. Both are needed.
-            if (userRole !== 'admin') {
-                andClauses.push({
-                    $or: [
-                        { allowedRoles: { $exists: false } },  // field absent → open to all
-                        { allowedRoles: { $size: 0 } },        // empty array  → open to all
-                        { allowedRoles: userRole },             // role explicitly allowed
-                    ],
-                });
+            // Role filter (admins see every published course)
+            if (audience !== 'admin') {
+                andClauses.push(allowedRolesClause(audience));
             }
 
             if (search) {
+                // Escape user input so it is matched literally, never as a pattern.
+                const pattern = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                 andClauses.push({
                     $or: [
-                        { title:       { $regex: search, $options: 'i' } },
-                        { description: { $regex: search, $options: 'i' } },
+                        { title:       { $regex: pattern, $options: 'i' } },
+                        { description: { $regex: pattern, $options: 'i' } },
                     ],
                 });
             }
 
-            // Only attach $and when there are real clauses to avoid a MongoDB
-            // error on an empty $and array.
             if (andClauses.length > 0) {
                 query.$and = andClauses;
             }
 
             // Special handling for Zoom Meetings category (shows all LIVE courses)
             if (category && category !== 'all') {
-                // Check if this is the Zoom Meetings category by ID
-                const Category = (await import('@/models/Category')).default;
-                const zoomCategory = await Category.findOne({ slug: 'zoom-meetings' });
+                if (!Types.ObjectId.isValid(category)) {
+                    return NextResponse.json({
+                        success: true,
+                        data: { courses: [], pagination: { currentPage: page, totalPages: 0, totalCourses: 0, limit } },
+                    });
+                }
+                const zoomCategory = await Category.findOne({ slug: 'zoom-meetings' }).select('_id').lean();
 
-                if (zoomCategory && category === zoomCategory._id.toString()) {
-                    // Filter by courseType instead of categoryId
+                if (zoomCategory && category === String(zoomCategory._id)) {
                     query.courseType = 'LIVE';
                 } else {
-                    // Normal category filter
-                    query.categoryId = category;
+                    query.categoryId = new Types.ObjectId(category);
                 }
             }
 
-            // Get courses with pagination
-            const courses = await Course.find(query)
-                .populate('categoryId', 'name slug')
-                
-                .sort({ createdAt: -1 })
-                .skip((page - 1) * limit)
-                .limit(limit)
-                .lean();
+            // ── Explicit projection: only public fields leave the database ──
+            const rows = await Course.aggregate([
+                { $match: query },
+                { $sort: { createdAt: -1 } },
+                { $skip: (page - 1) * limit },
+                { $limit: limit },
+                { $project: PUBLIC_COURSE_LIST_PROJECTION },
+            ]);
 
-            
-            const client = await clerkClient();
-            const trainerIds = Array.from(new Set(courses.map((c: any) => c.trainerId).filter(Boolean)));
-            const users = trainerIds.length > 0 ? await client.users.getUserList({ userId: trainerIds as string[] }) : { data: [] };
-            const userMap = new Map(users.data.map(u => [u.id, { _id: u.id, name: (u.firstName && u.lastName) ? `${u.firstName} ${u.lastName}` : (u.firstName || 'Unknown Trainer'), email: u.emailAddresses[0]?.emailAddress || '' }]));
-            
-            courses.forEach((c: any) => {
-                if (c.trainerId && typeof c.trainerId === 'string') {
-                    c.trainerId = userMap.get(c.trainerId) || { _id: c.trainerId, name: 'Unknown Trainer', email: '' };
-                }
-            });
+            await Course.populate(rows, { path: 'categoryId', select: PUBLIC_CATEGORY_SELECT, options: { lean: true } });
+            const courses = await attachPublicTrainers(rows);
 
             const total = await Course.countDocuments(query);
 
@@ -171,15 +149,12 @@ export async function GET(request: NextRequest) {
                 },
             });
         } catch (error: any) {
-            lastError = error;
             console.error(`❌ Attempt ${attempt}/${maxRetries} failed:`, error.message);
 
-            // If this is not the last attempt, continue to retry
             if (attempt < maxRetries) {
                 continue;
             }
 
-            // Last attempt failed, return error
             console.error('❌ All retry attempts failed:', error);
             return NextResponse.json(
                 {
@@ -187,7 +162,6 @@ export async function GET(request: NextRequest) {
                     error: {
                         message: 'Failed to fetch courses. Please try again.',
                         code: 'FETCH_ERROR',
-                        details: process.env.NODE_ENV === 'development' ? error.message : undefined,
                     },
                 },
                 { status: 500 }

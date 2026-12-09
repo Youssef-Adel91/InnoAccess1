@@ -10,7 +10,7 @@ import User, { UserRole } from '@/models/User';
 export async function GET(request: NextRequest) {
     try {
         const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role || user?.unsafeMetadata?.role) as string | undefined;
+        const userRole = (user?.publicMetadata?.role) as string | undefined;
 
         // Check if user is admin
         if (!user || userRole !== 'admin') {

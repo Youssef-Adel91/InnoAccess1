@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
     try {
         const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role || user?.unsafeMetadata?.role) as string | undefined;
+        const userRole = (user?.publicMetadata?.role) as string | undefined;
 
         if (!user || userRole !== 'admin') {
             return NextResponse.json(

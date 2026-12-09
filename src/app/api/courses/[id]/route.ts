@@ -2,15 +2,25 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { connectDB } from '@/lib/db';
 import Course from '@/models/Course';
-import Category from '@/models/Category';
-import User from '@/models/User';
 import Enrollment from '@/models/Enrollment';
 import { authOptions } from '@/lib/auth';
-import { currentUser } from '@clerk/nextjs/server';
+import { Types } from 'mongoose';
+import { getViewer, courseAudienceRole } from '@/lib/viewer';
+import {
+    PUBLISHED_COURSE_FILTER,
+    PUBLIC_COURSE_DETAIL_PROJECTION,
+    PUBLIC_CATEGORY_SELECT,
+    allowedRolesClause,
+    attachPublicTrainers,
+} from '@/lib/publicCourse';
 
 /**
  * GET /api/courses/[id]
- * Get single course details
+ * Public course page data: an explicit allowlist of outline fields.
+ *
+ * Lesson sources (video ids, links, transcripts), live-session links and all
+ * commercial data are never part of this response. Enrolled students, the
+ * owner and admins get playable content from GET /api/courses/[id]/content.
  */
 export async function GET(
     request: NextRequest,
@@ -19,129 +29,48 @@ export async function GET(
     try {
         const { id } = await params;
 
-        // Ensure models are registered before queries
+        if (!Types.ObjectId.isValid(id)) {
+            return notFound();
+        }
+
         await connectDB();
 
-        // Force load referenced models first
-        const _ = Category; // Ensure Category is registered
-        const __ = User; // Ensure User is registered
+        const viewer = await getViewer();
+        const audience = courseAudienceRole(viewer);
+        const courseId = new Types.ObjectId(id);
 
-        const course = await Course.findById(id)
-            .populate('categoryId', 'name slug')
-            .lean() as any;
-
-        if (course && course.trainerId && typeof course.trainerId === 'string') {
-            const { clerkClient } = await import('@clerk/nextjs/server');
-            const client = await clerkClient();
-            try {
-                const user = await client.users.getUser(course.trainerId);
-                course.trainerId = {
-                    _id: user.id,
-                    name: (user.firstName && user.lastName) ? `${user.firstName} ${user.lastName}` : (user.firstName || 'Unknown Trainer'),
-                    email: user.emailAddresses[0]?.emailAddress || ''
-                };
-            } catch (e) {
-                course.trainerId = { _id: course.trainerId, name: 'Unknown Trainer', email: '' };
-            }
+        // Published, not deleted, and open to this viewer's role: all in the query.
+        const publicMatch: any = { _id: courseId, ...PUBLISHED_COURSE_FILTER };
+        if (audience !== 'admin') {
+            Object.assign(publicMatch, allowedRolesClause(audience));
         }
 
-        if (!course) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Course not found',
-                        code: 'NOT_FOUND',
-                    },
-                },
-                { status: 404 }
-            );
+        let [row] = await Course.aggregate([
+            { $match: publicMatch },
+            { $project: PUBLIC_COURSE_DETAIL_PROJECTION },
+        ]);
+
+        // The owner and admins may preview their own unpublished course,
+        // still through the same public projection.
+        if (!row && viewer) {
+            const previewMatch: any = { _id: courseId, isDeleted: { $ne: true } };
+            if (audience !== 'admin') previewMatch.trainerId = viewer.userId;
+            [row] = await Course.aggregate([
+                { $match: previewMatch },
+                { $project: PUBLIC_COURSE_DETAIL_PROJECTION },
+            ]);
         }
 
-        const session = await getServerSession(authOptions);
-        const isOwner = session?.user?.id === (course.trainerId as any)?._id?.toString() || session?.user?.id === course.trainerId?.toString();
-        const isAdmin = session?.user?.role === 'admin';
-
-        // Only show published courses to non-owners
-        if (!course.isPublished && !isOwner && !isAdmin) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Course not available',
-                        code: 'NOT_PUBLISHED',
-                    },
-                },
-                { status: 403 }
-            );
+        if (!row) {
+            return notFound();
         }
 
-        // RBAC Check
-        const userRole = session?.user?.role || 'user';
-        const allowedRoles = Array.isArray(course.allowedRoles) && course.allowedRoles.length > 0
-            ? course.allowedRoles 
-            : ['user', 'company', 'trainer', 'admin', 'volunteer'];
-        
-        if (!isOwner && !isAdmin && !allowedRoles.includes(userRole)) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'You do not have permission to view this course.',
-                        code: 'FORBIDDEN_ROLE',
-                    },
-                },
-                { status: 403 }
-            );
-        }
-
-        // ── Access control for lesson content ────────────────────────────────
-        // Video sources and transcripts are only sent to the owner, admins and
-        // students with an enrollment (created when an admin approves their
-        // payment). Everyone else gets titles/durations and free previews only.
-        let fullAccess = isOwner || isAdmin;
-        if (!fullAccess) {
-            const clerkUser = await currentUser();
-            if (clerkUser) {
-                const role = (clerkUser.publicMetadata?.role || clerkUser.unsafeMetadata?.role) as string | undefined;
-                const email = clerkUser.emailAddresses[0]?.emailAddress?.toLowerCase().trim();
-                const trainerKey = (course.trainerId as any)?._id?.toString() ?? course.trainerId?.toString();
-                if (role === 'admin' || clerkUser.id === trainerKey) {
-                    fullAccess = true;
-                } else if (email) {
-                    const mongoUser = await User.findOne({ email }).select('_id').lean();
-                    if (mongoUser) {
-                        fullAccess = !!(await Enrollment.exists({ userId: mongoUser._id, courseId: id }));
-                    }
-                }
-            }
-        }
-
-        const data = JSON.parse(JSON.stringify(course));
-        if (!fullAccess) {
-            delete data.contract; // commission terms are not public
-            if (data.liveSession) {
-                delete data.liveSession.zoomMeetingLink; // paid live-class links are for enrolled students only
-                delete data.liveSession.zoomRecordingLink;
-            }
-            for (const m of data.modules || []) {
-                for (const v of m.videos || []) {
-                    if (v.isFreePreview) continue;
-                    delete v.bunnyVideoId;
-                    delete v.url;
-                    delete v.youtubeUrl;
-                    delete v.transcript;
-                }
-            }
-        }
+        await Course.populate(row, { path: 'categoryId', select: PUBLIC_CATEGORY_SELECT, options: { lean: true } });
+        const [course] = await attachPublicTrainers([row]);
 
         return NextResponse.json({
             success: true,
-            data: {
-                course: data,
-                hasFullAccess: fullAccess,
-                bunnyLibraryId: process.env.BUNNY_LIBRARY_ID || '581413',
-            },
+            data: { course },
         });
     } catch (error: any) {
         console.error('Get course error:', error);
@@ -156,6 +85,19 @@ export async function GET(
             { status: 500 }
         );
     }
+}
+
+function notFound() {
+    return NextResponse.json(
+        {
+            success: false,
+            error: {
+                message: 'Course not found',
+                code: 'NOT_FOUND',
+            },
+        },
+        { status: 404 }
+    );
 }
 
 /**

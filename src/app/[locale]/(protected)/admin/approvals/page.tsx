@@ -34,7 +34,7 @@ export default function AdminApprovalsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [filter, setFilter] = useState<{ course?: string; trainer?: string }>({});
-    const userRole = (user?.publicMetadata?.role || user?.unsafeMetadata?.role) as string | undefined;
+    const userRole = (user?.publicMetadata?.role) as string | undefined;
 
     // Check if user is signed in
     useEffect(() => {

@@ -1,13 +1,21 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import Category from '@/models/Category';
+import { getViewerWithRole } from '@/lib/viewer';
 
 /**
  * Seed initial categories
- * Run once: GET /api/seed/categories
+ * Run once: GET /api/seed/categories (admin only — it writes to the database)
  */
 export async function GET() {
     try {
+        const { viewer, allowed } = await getViewerWithRole(['admin']);
+        if (!allowed) {
+            return NextResponse.json(
+                { success: false, error: { message: viewer ? 'Forbidden' : 'Unauthorized', code: viewer ? 'FORBIDDEN' : 'UNAUTHORIZED' } },
+                { status: viewer ? 403 : 401 }
+            );
+        }
         await connectDB();
 
         const categories = [

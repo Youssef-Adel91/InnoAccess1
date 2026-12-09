@@ -11,7 +11,7 @@ import User from '@/models/User';
 export async function POST(request: NextRequest) {
     try {
         const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role || user?.unsafeMetadata?.role) as string | undefined;
+        const userRole = (user?.publicMetadata?.role) as string | undefined;
 
         // Check admin authorization
         if (!user || userRole !== 'admin') {

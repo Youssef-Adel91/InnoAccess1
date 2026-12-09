@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { connectDB } from '@/lib/db';
-import Job from '@/models/Job';
+import Job, { JobStatus } from '@/models/Job';
+import { Types } from 'mongoose';
 import { authOptions } from '@/lib/auth';
 
 /**
@@ -20,9 +21,17 @@ export async function GET(
         // SECURITY: Do NOT populate applicants in public endpoint
         // Applicant data contains sensitive PII (emails, CVs, cover letters)
         // Only job owner should access via /api/jobs/[id]/applicants
-        const job = await Job.findById(id)
-            .populate('companyId', 'name profile.companyName profile.companyLogo')
-            .select('-applicants') // Explicitly exclude applicants array
+        if (!Types.ObjectId.isValid(id)) {
+            return NextResponse.json(
+                { success: false, error: { message: 'Job not found', code: 'NOT_FOUND' } },
+                { status: 404 }
+            );
+        }
+
+        // Only published jobs are public.
+        const job = await Job.findOne({ _id: id, status: JobStatus.PUBLISHED })
+            .populate('companyId', '_id name profile.companyName profile.companyLogo')
+            .select('-applicants -__v') // Explicitly exclude applicants array
             .lean();
 
         if (!job) {

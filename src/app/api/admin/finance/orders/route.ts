@@ -9,7 +9,7 @@ import mongoose from 'mongoose';
 export async function GET(request: NextRequest) {
     try {
         const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role || user?.unsafeMetadata?.role) as string | undefined;
+        const userRole = (user?.publicMetadata?.role) as string | undefined;
 
         if (!user || userRole !== 'admin') {
             return NextResponse.json({ success: false, error: { message: 'Unauthorized' } }, { status: 401 });

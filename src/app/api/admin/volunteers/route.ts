@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     try {
         // ── Auth guard: admins only ──────────────────────────────────────────────
         const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role || user?.unsafeMetadata?.role) as string | undefined;
+        const userRole = (user?.publicMetadata?.role) as string | undefined;
         if (!user || userRole !== 'admin') {
             return NextResponse.json(
                 { success: false, error: { message: 'Forbidden', code: 'FORBIDDEN' } },

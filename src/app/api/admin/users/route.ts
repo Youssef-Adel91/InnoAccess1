@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
     try {
         // Auth guard: admins only
         const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role || user?.unsafeMetadata?.role) as string | undefined;
+        const userRole = (user?.publicMetadata?.role) as string | undefined;
         if (!user || userRole !== 'admin') {
             return NextResponse.json(
                 { success: false, error: { message: 'Forbidden', code: 'FORBIDDEN' } },
@@ -112,7 +112,7 @@ export async function GET(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
     try {
         const authUser = await currentUser();
-        const userRole = (authUser?.publicMetadata?.role || authUser?.unsafeMetadata?.role) as string | undefined;
+        const userRole = (authUser?.publicMetadata?.role) as string | undefined;
         if (!authUser || userRole !== 'admin') {
             return NextResponse.json(
                 { success: false, error: { message: 'Forbidden', code: 'FORBIDDEN' } },

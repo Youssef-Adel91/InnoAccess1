@@ -58,8 +58,11 @@ export async function GET(request: NextRequest) {
         }
 
         // Get jobs with pagination
+        // Public listing: no applicants, no __v, and only the company's public
+        // name and logo (never the account email or private profile fields).
         const jobs = await Job.find(query)
-            .populate('companyId', 'name email profile')
+            .select('-applicants -__v')
+            .populate('companyId', '_id name profile.companyName profile.companyLogo')
             .sort({ createdAt: -1 })
             .skip((page - 1) * limit)
             .limit(limit)

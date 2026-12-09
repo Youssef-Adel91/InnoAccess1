@@ -23,7 +23,7 @@ export async function POST(
     try {
         const { id: orderId } = await params;
         const clerkUser = await currentUser();
-        let userRole = (clerkUser?.publicMetadata?.role || clerkUser?.unsafeMetadata?.role) as string | undefined;
+        let userRole = (clerkUser?.publicMetadata?.role) as string | undefined;
 
         if (!clerkUser) {
             return NextResponse.json(

@@ -21,9 +21,9 @@ interface Course {
         slug: string;
     };
     trainerId: {
-        name: string;
-        email: string;
-    };
+        _id: string;
+        name: string | null;
+    } | null;
     isFree: boolean;
     price: number;
     originalPrice?: number;
@@ -31,14 +31,15 @@ interface Course {
     enrollmentCount: number;
     rating: number;
     modules: Module[];
-    isPublished: boolean;
     courseType: 'RECORDED' | 'LIVE';
+    // Public data has only startDate and durationMinutes. The links and
+    // instructions come from the authenticated content endpoint once enrolled.
     liveSession?: {
         startDate: string | Date;
         durationMinutes: number;
-        zoomMeetingLink: string;
+        zoomMeetingLink?: string;
         zoomRecordingLink?: string;
-        isRecordingAvailable: boolean;
+        isRecordingAvailable?: boolean;
         instructions?: string;
     };
 }
@@ -46,8 +47,8 @@ interface Course {
 interface Module {
     _id: string;
     title: string;
-    description?: string;
-    videos: VideoLesson[];
+    videos: VideoLesson[]; // approved lessons only (filtered on the server)
+    lessonCount: number;
     order: number;
 }
 
@@ -55,7 +56,7 @@ interface VideoLesson {
     _id: string;
     title: string;
     duration: number;
-    status: string;
+    order: number;
     isFreePreview: boolean;
 }
 
@@ -74,6 +75,7 @@ export default function CourseDetailPage() {
     const [enrolling, setEnrolling] = useState(false);
     const [generatingAffiliate, setGeneratingAffiliate] = useState(false);
     const [copied, setCopied] = useState(false);
+    const [liveDetailsLoaded, setLiveDetailsLoaded] = useState(false);
 
     const t = useTranslations('CourseDetails');
     const tCat = useTranslations('Categories');
@@ -87,6 +89,27 @@ export default function CourseDetailPage() {
         fetchCourse();
         checkEnrollmentStatus();
     }, [courseId]);
+
+    // Enrolled students of a live course need the session links and notes,
+    // which only the authenticated content endpoint returns.
+    useEffect(() => {
+        if (!isEnrolled || course?.courseType !== 'LIVE' || liveDetailsLoaded) return;
+        (async () => {
+            try {
+                const res = await fetch(`/api/courses/${courseId}/content`, { cache: 'no-store' });
+                if (!res.ok) return;
+                const result = await res.json();
+                const liveSession = result.data?.course?.liveSession;
+                if (liveSession) {
+                    setCourse((prev) => (prev ? { ...prev, liveSession } : prev));
+                }
+            } catch (err) {
+                console.error('Failed to load live session details:', err);
+            } finally {
+                setLiveDetailsLoaded(true);
+            }
+        })();
+    }, [isEnrolled, course?.courseType, courseId, liveDetailsLoaded]);
 
     const fetchCourse = async () => {
         setLoading(true);
@@ -196,9 +219,7 @@ export default function CourseDetailPage() {
         let total = 0;
         course.modules.forEach((module) => {
             module.videos.forEach((video) => {
-                if (video.status === 'approved') {
-                    total += video.duration;
-                }
+                total += video.duration;
             });
         });
         return total;
@@ -208,7 +229,7 @@ export default function CourseDetailPage() {
         if (!course) return 0;
         let total = 0;
         course.modules.forEach((module) => {
-            total += module.videos.filter((v) => v.status === 'approved').length;
+            total += module.lessonCount;
         });
         return total;
     };
@@ -243,7 +264,15 @@ export default function CourseDetailPage() {
 
     // 🎯 CRITICAL: Show LIVE Course Lobby for enrolled students in LIVE courses
     if (isEnrolled && course.courseType === 'LIVE' && course.liveSession) {
-        return <LiveCourseLobby course={course} />;
+        // Wait for the enrolled-only session details (zoom links) before showing the lobby.
+        if (!liveDetailsLoaded) {
+            return (
+                <div className="min-h-screen flex items-center justify-center">
+                    <p role="status">{t('loading')}</p>
+                </div>
+            );
+        }
+        return <LiveCourseLobby course={course as any} />;
     }
 
     return (
@@ -315,9 +344,11 @@ export default function CourseDetailPage() {
                                 )}
                             </div>
 
-                            <p className="mt-4 text-white/80">
-                                {t('createdBy')} <strong>{course.trainerId.name}</strong>
-                            </p>
+                            {course.trainerId?.name && (
+                                <p className="mt-4 text-white/80">
+                                    {t('createdBy')} <strong>{course.trainerId.name}</strong>
+                                </p>
+                            )}
                         </div>
 
                         {/* Enrollment Card */}
@@ -352,7 +383,7 @@ export default function CourseDetailPage() {
                                 {isSignedIn ? (
                                     isEnrolled ? (
                                         course.courseType === 'LIVE' && course.liveSession ? (
-                                            <LiveSessionAction liveSession={course.liveSession} />
+                                            <LiveSessionAction liveSession={course.liveSession as any} />
                                         ) : (
                                             <Link href={`/courses/${courseId}/watch`}>
                                                 <Button variant="primary" className="w-full mb-3">
@@ -518,20 +549,19 @@ export default function CourseDetailPage() {
                                 </div>
                             ) : (
                             <div className="space-y-4">
-                                {course.modules.filter((m) => m.videos.some((v) => v.status === 'approved')).map((module, index) => (
+                                {course.modules.filter((m) => m.lessonCount > 0).map((module, index) => (
                                     <div key={module._id} className="bg-white rounded-lg shadow-md overflow-hidden">
                                         <div className="px-6 py-4 bg-gray-50 border-b">
                                             <h3 className="font-semibold text-gray-900">
                                                 {t('moduleN', { n: module.order })}: {module.title}
                                             </h3>
                                             <p className="text-sm text-gray-600 mt-1">
-                                                {t('lessons', { count: module.videos.filter((v) => v.status === 'approved').length })}
+                                                {t('lessons', { count: module.lessonCount })}
                                             </p>
                                         </div>
 
                                         <div className="divide-y">
                                             {module.videos
-                                                .filter((v) => v.status === 'approved')
                                                 .map((video, videoIndex) => (
                                                     <div key={video._id} className="px-6 py-3 flex items-center justify-between hover:bg-gray-50">
                                                         <div className="flex items-center flex-1">

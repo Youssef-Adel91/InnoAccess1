@@ -13,7 +13,7 @@ import User from '@/models/User';
 export async function GET(req: NextRequest) {
     try {
         const clerkUser = await currentUser();
-        let userRole = (clerkUser?.publicMetadata?.role || clerkUser?.unsafeMetadata?.role) as string | undefined;
+        let userRole = (clerkUser?.publicMetadata?.role) as string | undefined;
 
         if (!clerkUser) {
             return NextResponse.json(

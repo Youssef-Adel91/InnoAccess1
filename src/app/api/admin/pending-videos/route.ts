@@ -18,7 +18,7 @@ export async function GET() {
             );
         }
 
-        let userRole = (user.publicMetadata?.role || user.unsafeMetadata?.role) as string | undefined;
+        let userRole = (user.publicMetadata?.role) as string | undefined;
 
         await connectDB();
 
