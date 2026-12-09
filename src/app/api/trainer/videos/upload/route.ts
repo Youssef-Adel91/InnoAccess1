@@ -1,7 +1,17 @@
 import { NextResponse } from 'next/server';
+import { getViewerWithRole } from '@/lib/viewer';
 
+/** POST /api/trainer/videos/upload — trainers, companies and admins only. */
 export async function POST(req: Request) {
   try {
+    const { viewer, allowed } = await getViewerWithRole(['trainer', 'company', 'admin']);
+    if (!allowed) {
+      return NextResponse.json(
+        { error: viewer ? 'Forbidden' : 'Unauthorized' },
+        { status: viewer ? 403 : 401 }
+      );
+    }
+
     const formData = await req.formData();
     const file = formData.get('file') as File;
     const title = formData.get('title') as string || 'Untitled Video';

@@ -190,7 +190,7 @@ function RejectModal({
 export default function AdminPayoutsPage() {
     const { user, isLoaded } = useUser();
     const router = useRouter();
-    const userRole = (user?.publicMetadata?.role || user?.unsafeMetadata?.role) as string | undefined;
+    const userRole = (user?.publicMetadata?.role) as string | undefined;
 
     const [data,         setData]         = useState<QueueData | null>(null);
     const [activeTab,    setActiveTab]    = useState<PayoutStatus | 'all'>('pending');

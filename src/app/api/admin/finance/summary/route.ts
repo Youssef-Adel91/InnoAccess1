@@ -26,7 +26,7 @@ import Expense from '@/models/Expense';
 export async function GET(_req: NextRequest) {
     try {
         const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role || user?.unsafeMetadata?.role) as string | undefined;
+        const userRole = (user?.publicMetadata?.role) as string | undefined;
         if (!user || userRole !== 'admin') {
             return NextResponse.json(
                 { success: false, error: { message: 'Admin access required', code: 'FORBIDDEN' } },

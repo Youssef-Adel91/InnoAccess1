@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminTrainersDirectoryPage() {
     const t = await getTranslations('AdminTrainers');
     const user = await currentUser();
-    const userRole = (user?.publicMetadata?.role || user?.unsafeMetadata?.role) as string | undefined;
+    const userRole = (user?.publicMetadata?.role) as string | undefined;
 
     if (!user || userRole !== 'admin') {
         redirect({ href: '/dashboard', locale: 'en' });

@@ -12,7 +12,7 @@ import Order, { OrderStatus, PaymentMethod } from '@/models/Order';
 export async function GET() {
     try {
         const user = await currentUser();
-        let userRole = (user?.publicMetadata?.role || user?.unsafeMetadata?.role) as string | undefined;
+        let userRole = (user?.publicMetadata?.role) as string | undefined;
 
         if (!user) {
             return NextResponse.json(

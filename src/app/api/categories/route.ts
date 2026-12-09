@@ -10,7 +10,11 @@ export async function GET() {
     try {
         await connectDB();
 
-        const categories = await Category.find().sort({ name: 1 }).lean();
+        // Explicit public fields only (no timestamps, no __v).
+        const categories = await Category.find()
+            .select('_id name slug icon description')
+            .sort({ name: 1 })
+            .lean();
 
         return NextResponse.json({
             success: true,
@@ -24,7 +28,7 @@ export async function GET() {
             {
                 success: false,
                 error: {
-                    message: error.message || 'Failed to fetch categories',
+                    message: 'Failed to fetch categories',
                     code: 'GET_CATEGORIES_ERROR',
                 },
             },

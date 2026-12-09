@@ -23,12 +23,10 @@ interface Module {
 interface VideoLesson {
     _id: string;
     title: string;
-    videoType?: 'upload' | 'youtube'; // Source of the video
-    bunnyVideoId?: string;             // Only for upload type
-    youtubeUrl?: string;               // Only for youtube type
-    url?: string;
+    videoType: 'upload' | 'youtube'; // Source of the video
+    youtubeUrl: string | null;       // Only for youtube type
+    embedUrl: string | null;         // Bunny embed link (signed when token auth is on)
     duration: number;
-    status: string;
     isFreePreview: boolean;
     transcript: string;
 }
@@ -40,7 +38,6 @@ export default function CoursePlayerPage() {
     const courseId = params.id as string;
 
     const [course, setCourse] = useState<Course | null>(null);
-    const [bunnyLibraryId, setBunnyLibraryId] = useState<string>('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [currentVideo, setCurrentVideo] = useState<VideoLesson | null>(null);
@@ -58,7 +55,18 @@ export default function CoursePlayerPage() {
     const fetchCourse = async () => {
         setLoading(true);
         try {
-            const response = await fetch(`/api/courses/${courseId}`);
+            // Lesson sources come only from the authenticated content endpoint,
+            // which checks enrollment (or owner/admin) on the server.
+            const response = await fetch(`/api/courses/${courseId}/content`, { cache: 'no-store' });
+            if (response.status === 401) {
+                router.push('/auth/login');
+                return;
+            }
+            if (response.status === 403) {
+                // Not enrolled: back to the course page (pending payment or buy button).
+                router.replace(`/courses/${courseId}`);
+                return;
+            }
             const result = await response.json();
 
             if (!result.success) {
@@ -67,27 +75,13 @@ export default function CoursePlayerPage() {
 
             const courseData = result.data?.course;
             setCourse(courseData);
-            if (result.data?.bunnyLibraryId) {
-                setBunnyLibraryId(result.data.bunnyLibraryId);
-            }
 
-            // Set first approved video as current
-            if (courseData?.modules?.length > 0) {
-                for (const module of courseData.modules) {
-                    const approvedVideo = module.videos.find((v: VideoLesson) => v.status === 'approved');
-                    if (approvedVideo) {
-                        setCurrentVideo(approvedVideo);
-                        break;
-                    }
+            // The endpoint returns approved lessons only; start with the first one.
+            for (const module of courseData?.modules || []) {
+                if (module.videos.length > 0) {
+                    setCurrentVideo(module.videos[0]);
+                    break;
                 }
-            }
-
-            // The API only returns lesson sources to enrolled students, the
-            // owner and admins; everyone else goes back to the course page
-            // (where a pending payment is shown, or the buy button).
-            if (!result.data?.hasFullAccess) {
-                router.replace(`/courses/${courseId}`);
-                return;
             }
             setIsEnrolled(true);
         } catch (err: any) {
@@ -138,23 +132,27 @@ export default function CoursePlayerPage() {
                         <div>
                             {/* ── Video Player: YouTube or Bunny.net ── */}
                             <div className="aspect-video bg-black">
-                                {currentVideo.videoType === 'youtube' && (currentVideo.youtubeUrl || currentVideo.url) ? (
+                                {currentVideo.videoType === 'youtube' && currentVideo.youtubeUrl ? (
                                     /* Accessible YouTube player with strict RBAC and deterrence */
                                     <div className="w-full h-full">
                                         <SecureYouTubePlayer
-                                            youtubeUrl={currentVideo.youtubeUrl || currentVideo.url}
+                                            youtubeUrl={currentVideo.youtubeUrl}
                                         />
                                     </div>
-                                ) : (
+                                ) : currentVideo.embedUrl ? (
                                     /* Bunny.net player for uploaded videos */
                                     <iframe
-                                        src={`https://iframe.mediadelivery.net/embed/${bunnyLibraryId || process.env.NEXT_PUBLIC_BUNNY_LIBRARY_ID || '581413'}/${currentVideo.bunnyVideoId}?autoplay=false&preload=true`}
+                                        src={currentVideo.embedUrl}
                                         title={currentVideo.title}
                                         loading="lazy"
                                         style={{ border: 0, width: '100%', height: '100%' }}
                                         allow="accelerometer;gyroscope;autoplay;encrypted-media;picture-in-picture;"
                                         allowFullScreen
                                     />
+                                ) : (
+                                    <div className="w-full h-full flex items-center justify-center" role="status">
+                                        <p className="text-white">This video is not available right now.</p>
+                                    </div>
                                 )}
                             </div>
 
@@ -208,7 +206,6 @@ export default function CoursePlayerPage() {
 
                                     <div className="divide-y">
                                         {module.videos
-                                            .filter((v) => v.status === 'approved')
                                             .map((video, index) => {
                                                 const isCurrentVideo = currentVideo?._id === video._id;
                                                 const canWatch = isEnrolled || video.isFreePreview;

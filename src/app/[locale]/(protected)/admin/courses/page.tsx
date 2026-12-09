@@ -56,7 +56,7 @@ function formatDate(iso: string) {
 export default function AdminCoursesPage() {
     const { user, isLoaded } = useUser();
     const router = useRouter();
-    const userRole = (user?.publicMetadata?.role || user?.unsafeMetadata?.role) as string | undefined;
+    const userRole = (user?.publicMetadata?.role) as string | undefined;
 
     const [courses,     setCourses]     = useState<CourseIntelligence[]>([]);
     const [totals,      setTotals]      = useState<Totals>({ revenue: 0, enrollments: 0, courses: 0 });

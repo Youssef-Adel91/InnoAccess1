@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
 async function handleRepair(req: NextRequest) {
     try {
         const user = await currentUser();
-        let userRole = (user?.publicMetadata?.role || user?.unsafeMetadata?.role) as string | undefined;
+        let userRole = (user?.publicMetadata?.role) as string | undefined;
 
         if (!user) {
             return NextResponse.json(

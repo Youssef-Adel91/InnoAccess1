@@ -1,12 +1,18 @@
 import { NextResponse } from 'next/server';
+import { getViewerWithRole } from '@/lib/viewer';
 
+/** GET /api/test-email — admin only; sends one test message to the site mailbox. */
 export async function GET() {
     try {
-        const { sendEmail } = await import('@/lib/mail');
+        const { viewer, allowed } = await getViewerWithRole(['admin']);
+        if (!allowed) {
+            return NextResponse.json(
+                { success: false, error: { message: viewer ? 'Forbidden' : 'Unauthorized', code: viewer ? 'FORBIDDEN' : 'UNAUTHORIZED' } },
+                { status: viewer ? 403 : 401 }
+            );
+        }
 
-        console.log('🔍 Testing email with credentials:');
-        console.log('   GMAIL_USER:', process.env.GMAIL_USER);
-        console.log('   GMAIL_PASS:', process.env.GMAIL_PASS ? '✅ Set' : '❌ Missing');
+        const { sendEmail } = await import('@/lib/mail');
 
         await sendEmail({
             to: process.env.GMAIL_USER || 'innoaccess2@gmail.com',
@@ -22,8 +28,7 @@ export async function GET() {
         console.error('❌ Email test failed:', error);
         return NextResponse.json({
             success: false,
-            error: error.message,
-            stack: error.stack
+            error: 'Email test failed',
         }, { status: 500 });
     }
 }

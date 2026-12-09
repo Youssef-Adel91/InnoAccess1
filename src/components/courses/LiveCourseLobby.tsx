@@ -17,9 +17,9 @@ interface LiveCourseLobbyProps {
             slug: string;
         };
         trainerId: {
-            name: string;
-            email: string;
-        };
+            _id: string;
+            name: string | null;
+        } | null;
         liveSession?: {
             startDate: string | Date;
             durationMinutes: number;
@@ -280,8 +280,12 @@ export default function LiveCourseLobby({ course }: LiveCourseLobbyProps) {
                             <Users className="h-5 w-5 mr-1" />
                             {course.enrollmentCount || 0} enrolled
                         </span>
-                        <span>•</span>
-                        <span>Instructor: <strong>{course.trainerId.name}</strong></span>
+                        {course.trainerId?.name && (
+                            <>
+                                <span>•</span>
+                                <span>Instructor: <strong>{course.trainerId.name}</strong></span>
+                            </>
+                        )}
                     </div>
                 </div>
             </div>

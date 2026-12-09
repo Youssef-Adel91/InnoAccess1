@@ -16,15 +16,16 @@ interface Course {
         slug: string;
     };
     trainerId: {
-        name: string;
-    };
+        _id: string;
+        name: string | null;
+    } | null;
     isFree: boolean;
     price: number;
     originalPrice?: number;
     thumbnail?: string;
     enrollmentCount: number;
     rating: number;
-    modules: any[];
+    moduleCount: number;
     courseType?: 'RECORDED' | 'LIVE';
     liveSession?: {
         startDate: string | Date;
@@ -242,7 +243,9 @@ export default function CoursesPage() {
                                         {course.title}
                                     </h2>
 
-                                    <p className="text-sm text-gray-600 mb-2">{t('by')} {course.trainerId.name}</p>
+                                    {course.trainerId?.name && (
+                                        <p className="text-sm text-gray-600 mb-2">{t('by')} {course.trainerId.name}</p>
+                                    )}
 
                                     <p className="text-gray-700 text-sm mb-4 line-clamp-2">
                                         {course.description}
@@ -265,7 +268,7 @@ export default function CoursesPage() {
                                         ) : (
                                             <span className="flex items-center">
                                                 <BookOpen className="mr-1 h-4 w-4" />
-                                                {course.modules?.length || 0} {t('modules')}
+                                                {course.moduleCount || 0} {t('modules')}
                                             </span>
                                         )}
                                     </div>

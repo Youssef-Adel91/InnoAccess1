@@ -25,7 +25,6 @@ export async function GET(req: NextRequest) {
         const mongoUser = await User.findOne({ email }).select('role').lean();
         const isAdmin =
             (clerkUser.publicMetadata?.role === 'admin') ||
-            (clerkUser.unsafeMetadata?.role === 'admin') ||
             mongoUser?.role === 'admin';
 
         if (!isAdmin) {

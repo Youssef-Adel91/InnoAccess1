@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { clerkClient } from '@clerk/nextjs/server';
 import { connectDB } from '@/lib/db';
 import User from '@/models/User';
+import { getViewerWithRole } from '@/lib/viewer';
 
 interface FailedMigration {
     email: string;
@@ -13,16 +14,25 @@ interface FailedMigration {
  *
  * One-off API route to migrate users from existing MongoDB database to Clerk.
  *
- * Query Parameter Required:
- *   ?secret=inno-migrate-2026
+ * Auth: Clerk admin (publicMetadata.role === 'admin') AND the MIGRATE_USERS_SECRET
+ * env var passed as ?secret=. With MIGRATE_USERS_SECRET unset the route is closed.
  */
 export async function POST(request: NextRequest) {
     try {
-        // 1. Security check: Validate query secret
+        // 1. Security check: admin only, plus a secret kept out of the code
+        const { viewer, allowed } = await getViewerWithRole(['admin']);
+        if (!allowed) {
+            return NextResponse.json(
+                { success: false, error: { message: viewer ? 'Forbidden' : 'Unauthorized', code: viewer ? 'FORBIDDEN' : 'UNAUTHORIZED' } },
+                { status: viewer ? 403 : 401 }
+            );
+        }
+
         const { searchParams } = new URL(request.url);
         const secret = searchParams.get('secret');
+        const expected = process.env.MIGRATE_USERS_SECRET;
 
-        if (secret !== 'inno-migrate-2026') {
+        if (!expected || secret !== expected) {
             return NextResponse.json(
                 {
                     success: false,
@@ -122,11 +132,4 @@ export async function POST(request: NextRequest) {
     }
 }
 
-/**
- * GET /api/admin/migrate-users
- *
- * Allow running the migration via browser GET request for convenience if secret is provided.
- */
-export async function GET(request: NextRequest) {
-    return POST(request);
-}
+
