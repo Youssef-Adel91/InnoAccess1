@@ -131,7 +131,7 @@ export function Footer({ locale = 'en' }: FooterProps) {
                 {/* Social Media & Copyright */}
                 <div className="mt-12 pt-8 border-t border-gray-800">
                     <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-                        <p className="text-sm text-gray-500 order-2 sm:order-1">
+                        <p className="text-sm text-gray-400 order-2 sm:order-1">
                             {t('copyright', { year: new Date().getFullYear() })}
                         </p>
                         <div className="flex items-center gap-2 order-1 sm:order-2">
