@@ -70,6 +70,7 @@ export default function CourseDetailPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [isEnrolled, setIsEnrolled] = useState(false);
+    const [paymentOrder, setPaymentOrder] = useState<{ status: string; rejectionReason?: string } | null>(null);
     const [enrolling, setEnrolling] = useState(false);
     const [generatingAffiliate, setGeneratingAffiliate] = useState(false);
     const [copied, setCopied] = useState(false);
@@ -104,6 +105,7 @@ export default function CourseDetailPage() {
             const result = await checkEnrollment(courseId);
             if (result.success) {
                 setIsEnrolled(result.data?.isEnrolled || false);
+                setPaymentOrder(result.data?.order || null);
             }
         } catch (err) {
             console.error('Failed to check enrollment:', err);
@@ -359,12 +361,27 @@ export default function CourseDetailPage() {
                                         >
                                             {enrolling ? 'Enrolling...' : 'Enroll for Free'}
                                         </Button>
+                                    ) : paymentOrder?.status === 'PENDING' ? (
+                                        <div role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900">
+                                            <p className="font-semibold">{t('paymentPendingTitle')}</p>
+                                            <p className="mt-1 text-sm">{t('paymentPendingBody')}</p>
+                                        </div>
                                     ) : (
-                                        <Link href={`/courses/${courseId}/checkout`}>
-                                            <Button variant="primary" className="w-full mb-3">
-                                                Buy Now
-                                            </Button>
-                                        </Link>
+                                        <>
+                                            {paymentOrder?.status === 'REJECTED' && (
+                                                <div role="alert" className="mb-3 rounded-lg border border-red-300 bg-red-50 p-4 text-red-900">
+                                                    <p className="font-semibold">{t('paymentRejectedTitle')}</p>
+                                                    {paymentOrder.rejectionReason && (
+                                                        <p className="mt-1 text-sm">{paymentOrder.rejectionReason}</p>
+                                                    )}
+                                                </div>
+                                            )}
+                                            <Link href={`/courses/${courseId}/checkout`}>
+                                                <Button variant="primary" className="w-full mb-3">
+                                                    Buy Now
+                                                </Button>
+                                            </Link>
+                                        </>
                                     )
                                 ) : (
                                     <Link href="/auth/login">

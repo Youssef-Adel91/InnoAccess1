@@ -534,7 +534,10 @@
         "linkCopied": "Affiliate Link Copied!",
         "affiliateCopyText": "{description}\n\nEnroll now via my link: {url}",
         "noLessonsTitle": "Lessons are not available yet",
-        "noLessonsBody": "This course has no published lessons at the moment. Please check back soon."
+        "noLessonsBody": "This course has no published lessons at the moment. Please check back soon.",
+        "paymentPendingTitle": "Payment under review",
+        "paymentPendingBody": "We received your transfer. An admin will review it and the course unlocks as soon as it is approved. You will get a notification and an email.",
+        "paymentRejectedTitle": "Your last payment was not approved"
     },
     "AdminFinance": {
         "title": "Finance & Accounting",

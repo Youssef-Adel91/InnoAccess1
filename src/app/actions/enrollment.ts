@@ -5,6 +5,7 @@ import { connectDB } from '@/lib/db';
 import Enrollment from '@/models/Enrollment';
 import Course from '@/models/Course';
 import Category from '@/models/Category';
+import Order, { OrderStatus } from '@/models/Order';
 import User from '@/models/User';
 import { Types } from 'mongoose';
 
@@ -126,11 +127,29 @@ export async function checkEnrollment(courseId: string) {
             courseId: courseId,
         });
 
+        // Latest manual/online payment for this course, so the student can see
+        // "under review" or "rejected" instead of a Buy button that does nothing.
+        let order: { status: string; rejectionReason?: string; createdAt: string } | null = null;
+        if (!enrollment) {
+            const latest = await Order.findOne({ userId: mongoUser._id, courseId })
+                .sort({ createdAt: -1 })
+                .select('status rejectionReason createdAt')
+                .lean();
+            if (latest && (latest.status === OrderStatus.PENDING || latest.status === OrderStatus.REJECTED)) {
+                order = {
+                    status: latest.status,
+                    rejectionReason: latest.rejectionReason,
+                    createdAt: new Date(latest.createdAt).toISOString(),
+                };
+            }
+        }
+
         return {
             success: true,
             data: {
                 isEnrolled: !!enrollment,
                 enrollment: enrollment ? JSON.parse(JSON.stringify(enrollment)) : null,
+                order,
             },
         };
     } catch (error: any) {

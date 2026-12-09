@@ -6,6 +6,7 @@ import Category from '@/models/Category';
 import User from '@/models/User';
 import Enrollment from '@/models/Enrollment';
 import { authOptions } from '@/lib/auth';
+import { currentUser } from '@clerk/nextjs/server';
 
 /**
  * GET /api/courses/[id]
@@ -94,10 +95,51 @@ export async function GET(
             );
         }
 
+        // ── Access control for lesson content ────────────────────────────────
+        // Video sources and transcripts are only sent to the owner, admins and
+        // students with an enrollment (created when an admin approves their
+        // payment). Everyone else gets titles/durations and free previews only.
+        let fullAccess = isOwner || isAdmin;
+        if (!fullAccess) {
+            const clerkUser = await currentUser();
+            if (clerkUser) {
+                const role = (clerkUser.publicMetadata?.role || clerkUser.unsafeMetadata?.role) as string | undefined;
+                const email = clerkUser.emailAddresses[0]?.emailAddress?.toLowerCase().trim();
+                const trainerKey = (course.trainerId as any)?._id?.toString() ?? course.trainerId?.toString();
+                if (role === 'admin' || clerkUser.id === trainerKey) {
+                    fullAccess = true;
+                } else if (email) {
+                    const mongoUser = await User.findOne({ email }).select('_id').lean();
+                    if (mongoUser) {
+                        fullAccess = !!(await Enrollment.exists({ userId: mongoUser._id, courseId: id }));
+                    }
+                }
+            }
+        }
+
+        const data = JSON.parse(JSON.stringify(course));
+        if (!fullAccess) {
+            delete data.contract; // commission terms are not public
+            if (data.liveSession) {
+                delete data.liveSession.zoomMeetingLink; // paid live-class links are for enrolled students only
+                delete data.liveSession.zoomRecordingLink;
+            }
+            for (const m of data.modules || []) {
+                for (const v of m.videos || []) {
+                    if (v.isFreePreview) continue;
+                    delete v.bunnyVideoId;
+                    delete v.url;
+                    delete v.youtubeUrl;
+                    delete v.transcript;
+                }
+            }
+        }
+
         return NextResponse.json({
             success: true,
             data: {
-                course: JSON.parse(JSON.stringify(course)),
+                course: data,
+                hasFullAccess: fullAccess,
                 bunnyLibraryId: process.env.BUNNY_LIBRARY_ID || '581413',
             },
         });
