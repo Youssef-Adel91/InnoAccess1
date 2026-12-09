@@ -14,7 +14,7 @@ export interface ILastWatched {
  */
 export interface IEnrollment extends Document {
     courseId: Types.ObjectId;
-    userId: Types.ObjectId;
+    userId: string;
     progress: string[]; // Array of completed video IDs
     lastWatched: ILastWatched;
     paymentId: string; // Paymob order ID
@@ -62,7 +62,7 @@ const EnrollmentSchema = new Schema<IEnrollment>(
             required: [true, 'Course ID is required'],
         },
         userId: {
-            type: Schema.Types.ObjectId,
+            type: String,
             ref: 'User',
             required: [true, 'User ID is required'],
         },

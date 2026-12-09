@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { z } from 'zod';
 import { connectDB } from '@/lib/db';
 import Job, { JobType, JobStatus } from '@/models/Job';
 import '@/models/User';
-import { authOptions } from '@/lib/auth';
+import { parsePagination, invalidPaginationResponse } from '@/lib/pagination';
+import { requireRole, resolveMongoUser } from '@/lib/viewer';
+import { COMPANY_ROLES } from '@/lib/roles';
 
 /**
  * Job Creation Schema
@@ -28,16 +29,19 @@ const createJobSchema = z.object({
  * GET /api/jobs
  * Get all jobs with optional filters
  */
+// access: public: published job list
 export async function GET(request: NextRequest) {
     try {
+        const { searchParams } = new URL(request.url);
+        const pagination = parsePagination(searchParams, 10);
+        if (!pagination) return invalidPaginationResponse();
+        const { page, limit, skip } = pagination;
+
         await connectDB();
 
-        const { searchParams } = new URL(request.url);
         const search = searchParams.get('search');
         const location = searchParams.get('location');
         const type = searchParams.get('type');
-        const page = parseInt(searchParams.get('page') || '1');
-        const limit = parseInt(searchParams.get('limit') || '10');
 
         // Build query - only show published jobs to public
         const query: any = { status: JobStatus.PUBLISHED };
@@ -64,7 +68,7 @@ export async function GET(request: NextRequest) {
             .select('-applicants -__v')
             .populate('companyId', '_id name profile.companyName profile.companyLogo')
             .sort({ createdAt: -1 })
-            .skip((page - 1) * limit)
+            .skip(skip)
             .limit(limit)
             .lean();
 
@@ -103,37 +107,12 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
     try {
-        // Check authentication
-        const session = await getServerSession(authOptions);
+        const { viewer, errorResponse } = await requireRole(COMPANY_ROLES);
+        if (errorResponse) return errorResponse;
 
-        if (!session) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Authentication required',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 401 }
-            );
-        }
-
-        // Check if user is a company and approved
-        if (session.user.role !== 'company') {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Only companies can post jobs',
-                        code: 'FORBIDDEN',
-                    },
-                },
-                { status: 403 }
-            );
-        }
-
-        if (!session.user.isApproved) {
+        await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
+        if (!mongoUser || (viewer.role === 'company' && !mongoUser.isApproved)) {
             return NextResponse.json(
                 {
                     success: false,
@@ -165,13 +144,10 @@ export async function POST(request: NextRequest) {
 
         const jobData = validationResult.data;
 
-        // Connect to database
-        await connectDB();
-
         // Create job
         const job = await Job.create({
             ...jobData,
-            companyId: session.user.id,
+            companyId: mongoUser._id,
             status: JobStatus.PUBLISHED,
         });
 

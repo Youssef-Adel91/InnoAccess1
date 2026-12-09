@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import User, { UserRole } from '@/models/User';
 import Commission from '@/models/Commission';
@@ -19,14 +20,8 @@ import mongoose from 'mongoose';
 export async function GET(request: NextRequest) {
     try {
         // ── Auth guard: admins only ──────────────────────────────────────────────
-        const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role) as string | undefined;
-        if (!user || userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Forbidden', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
 
         // ── Query params ─────────────────────────────────────────────────────────
         const { searchParams } = new URL(request.url);
@@ -76,7 +71,8 @@ export async function GET(request: NextRequest) {
         }
 
         // ── Aggregate commission stats per volunteer ──────────────────────────────
-        const volunteerIds = volunteers.map((v) => v._id);
+        // volunteerId is a string ref; legacy users' _id may be a raw ObjectId, so stringify.
+        const volunteerIds = volunteers.map((v) => String(v._id));
 
         const stats = await Commission.aggregate([
             { $match: { volunteerId: { $in: volunteerIds } } },
@@ -102,7 +98,7 @@ export async function GET(request: NextRequest) {
 
         // ── Merge ─────────────────────────────────────────────────────────────────
         const enriched = volunteers.map((vol) => {
-            const s = statsMap.get((vol._id as mongoose.Types.ObjectId).toString());
+            const s = statsMap.get(String(vol._id));
             return {
                 ...vol,
                 totalSalesCount: s?.totalSalesCount ?? 0,

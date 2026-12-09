@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Types } from 'mongoose';
-import { getServerSession } from 'next-auth';
 import { z } from 'zod';
 import { connectDB } from '@/lib/db';
 import Course from '@/models/Course';
 import Category from '@/models/Category';
 import '@/models/User';
-import { authOptions } from '@/lib/auth';
-import { getViewer, courseAudienceRole } from '@/lib/viewer';
+import { parsePagination, invalidPaginationResponse } from '@/lib/pagination';
+import { getViewer, courseAudienceRole, requireRole, resolveMongoUser } from '@/lib/viewer';
+import { TRAINER_OR_COMPANY_ROLES } from '@/lib/roles';
 import {
     PUBLISHED_COURSE_FILTER,
     PUBLIC_COURSE_LIST_PROJECTION,
@@ -57,15 +57,17 @@ export const dynamic = 'force-dynamic';
  * 
  * Includes retry logic for MongoDB cold starts in serverless environment
  */
+// access: public: published course list, audience-filtered by viewer role
 export async function GET(request: NextRequest) {
     const maxRetries = 3;
 
     // ── Parse and bound the query string ─────────────────────────────────
     const { searchParams } = new URL(request.url);
+    const pagination = parsePagination(searchParams, 12);
+    if (!pagination) return invalidPaginationResponse();
+    const { page, limit, skip } = pagination;
     const search = searchParams.get('search')?.trim().slice(0, 100) || '';
     const category = searchParams.get('category');
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '12', 10) || 12));
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
@@ -126,7 +128,7 @@ export async function GET(request: NextRequest) {
             const rows = await Course.aggregate([
                 { $match: query },
                 { $sort: { createdAt: -1 } },
-                { $skip: (page - 1) * limit },
+                { $skip: skip },
                 { $limit: limit },
                 { $project: PUBLIC_COURSE_LIST_PROJECTION },
             ]);
@@ -188,33 +190,8 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Authentication required',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 401 }
-            );
-        }
-
-        if (session.user.role !== 'trainer' && session.user.role !== 'company') {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Only trainers and companies can create courses',
-                        code: 'FORBIDDEN',
-                    },
-                },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(TRAINER_OR_COMPANY_ROLES);
+        if (errorResponse) return errorResponse;
 
         const body = await request.json();
         const validationResult = createCourseSchema.safeParse(body);
@@ -233,10 +210,17 @@ export async function POST(request: NextRequest) {
         }
 
         await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
+        if (!mongoUser) {
+            return NextResponse.json(
+                { success: false, error: { message: 'User profile not found', code: 'NOT_FOUND' } },
+                { status: 404 }
+            );
+        }
 
         const course = await Course.create({
             ...validationResult.data,
-            trainerId: session.user.id,
+            trainerId: (mongoUser._id).toString(),
             isPublished: false, // Draft by default
         });
 

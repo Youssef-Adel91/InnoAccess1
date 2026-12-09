@@ -12,6 +12,7 @@ import { attributeAffiliateCommission } from '@/lib/affiliateUtils';
  * 
  * CRITICAL: This webhook auto-enrolls students upon successful payment
  */
+// access: webhook: authenticated by Paymob HMAC, not a session
 export async function POST(req: NextRequest) {
     try {
         // 1. استلام البيانات من Paymob
@@ -63,10 +64,13 @@ export async function POST(req: NextRequest) {
 
         const receivedHmac = req.nextUrl.searchParams.get('hmac');
 
-        if (receivedHmac && receivedHmac !== calculatedHmac) {
-            console.error('⛔ HMAC Validation Failed!');
-            console.error('Expected:', calculatedHmac);
-            console.error('Received:', receivedHmac);
+        // A missing hmac must fail: previously an absent param skipped validation entirely,
+        // so anyone could POST a forged success payload. Constant-time compare, and never
+        // log the expected value.
+        const a = Buffer.from(receivedHmac ?? '', 'utf8');
+        const b = Buffer.from(calculatedHmac, 'utf8');
+        if (!receivedHmac || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+            console.error('⛔ HMAC Validation Failed (missing or mismatched)');
             return NextResponse.json({ message: 'Invalid HMAC' }, { status: 403 });
         }
 
@@ -140,7 +144,7 @@ export async function POST(req: NextRequest) {
                 // ensures this is safe even if the webhook fires more than once.
                 await attributeAffiliateCommission(
                     order._id as Types.ObjectId,
-                    order.userId as Types.ObjectId,
+                    String(order.userId),
                     order.courseId as Types.ObjectId,
                     order.amount,
                     order.affiliateRef ?? null

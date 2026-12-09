@@ -45,7 +45,7 @@ export interface IExpense extends Document {
     date: Date;
 
     /** Admin who logged this expense */
-    addedBy: Types.ObjectId;
+    addedBy: string;
 
     /**
      * Reference to the corresponding LedgerEntry (MANUAL_EXPENSE type).
@@ -83,7 +83,7 @@ const ExpenseSchema = new Schema<IExpense>(
             default: () => new Date(),
         },
         addedBy: {
-            type:     Schema.Types.ObjectId,
+            type:     String,
             ref:      'User',
             required: [true, 'Admin user ID is required'],
         },

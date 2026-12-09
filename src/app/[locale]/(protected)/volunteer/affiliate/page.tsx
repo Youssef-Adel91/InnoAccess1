@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useUser }        from '@clerk/nextjs';
-import { redirect }     from 'next/navigation';
 import Link             from 'next/link';
 import {
     BookOpen, Clock, CheckCircle, BadgeCheck, Copy, Check,
@@ -155,16 +154,13 @@ export default function VolunteerAffiliatePage() {
         );
     }
 
-    if (!isSignedIn) {
-        redirect('/dashboard');
-    }
-
     // ── Copy helpers ──────────────────────────────────────────────────────────
     const baseUrl      = typeof window !== 'undefined' ? window.location.origin : 'https://innoaccess.vercel.app';
     // Build the affiliate URL with the default locale prefix explicitly so the
     // link points to the final destination without a redirect hop.
     // Using URL + URLSearchParams ensures the code is always correctly encoded.
-    const _affiliateUrl = new URL('/en/courses', baseUrl);
+    const activeLocale = typeof window !== 'undefined' ? window.location.pathname.split('/')[1] : 'en';
+    const _affiliateUrl = new URL(`/${activeLocale}/courses`, baseUrl);
     _affiliateUrl.searchParams.set('ref', affiliateCode);
     const affiliateUrl  = _affiliateUrl.toString();
 

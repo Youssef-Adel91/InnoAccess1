@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { connectDB } from '@/lib/db';
 import Notification from '@/models/Notification';
-import { authOptions } from '@/lib/auth';
+import { requireViewer, resolveMongoUser, queryOwnerId } from '@/lib/viewer';
 
 /**
  * PATCH /api/notifications/[id]/read
@@ -13,22 +12,12 @@ export async function PATCH(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Authentication required',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 401 }
-            );
-        }
+        const { viewer, errorResponse } = await requireViewer();
+        if (errorResponse) return errorResponse;
 
         await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
+        const targetUserId = queryOwnerId(mongoUser);
 
         const { id: notificationId } = await params;
 
@@ -49,7 +38,7 @@ export async function PATCH(
         }
 
         // Verify that the notification belongs to the current user
-        if (notification.userId.toString() !== session.user.id) {
+        if (notification.userId.toString() !== targetUserId) {
             return NextResponse.json(
                 {
                     success: false,

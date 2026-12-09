@@ -1,6 +1,7 @@
 'use server';
 
-import { currentUser } from '@clerk/nextjs/server';
+import { assertRole } from '@/lib/viewer';
+import { TRAINER_APPLICANT_ROLES } from '@/lib/roles';
 import { authOptions } from '@/lib/auth';
 import { put } from '@vercel/blob';
 
@@ -10,14 +11,7 @@ import { put } from '@vercel/blob';
  */
 export async function uploadTrainerCV(formData: FormData) {
     try {
-        const user = await currentUser();
-        const email = user?.emailAddresses[0]?.emailAddress || '';
-        const role = ((user?.publicMetadata?.role as string) || '').toLowerCase();
-        const isSuperAdmin = email === 'youssef.adel.shehata1@gmail.com';
-
-        if (!user || (!isSuperAdmin && role !== 'user')) {
-            throw new Error('Unauthorized - only users can upload CVs');
-        }
+        const user = await assertRole(TRAINER_APPLICANT_ROLES, 'Unauthorized - only users can upload CVs');
 
         const file = formData.get('cv') as File;
 

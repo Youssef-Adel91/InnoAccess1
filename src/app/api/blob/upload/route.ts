@@ -1,5 +1,6 @@
 import { put } from '@vercel/blob';
-import { getToken } from 'next-auth/jwt';
+import { requireRole } from '@/lib/authz';
+import { TRAINER_OR_COMPANY_ROLES } from '@/lib/roles';
 import { NextResponse } from 'next/server';
 
 /**
@@ -7,21 +8,12 @@ import { NextResponse } from 'next/server';
  *
  * Edge Runtime route — no body-size cap unlike Serverless functions.
  * Streams the image directly to Vercel Blob without buffering in memory.
- *
- * Auth: verified via JWT token (Edge-compatible, no Node.js APIs needed).
  */
 export const runtime = 'edge';
 
 export async function POST(request: Request): Promise<Response> {
-    // JWT auth — works in Edge Runtime unlike getServerSession
-    const token = await getToken({
-        req: request as any,
-        secret: process.env.NEXTAUTH_SECRET,
-    });
-
-    if (!token || !['trainer', 'company', 'admin'].includes(token.role as string)) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const { viewer, errorResponse } = await requireRole(TRAINER_OR_COMPANY_ROLES);
+    if (errorResponse) return errorResponse;
 
     const { searchParams } = new URL(request.url);
     const filename = searchParams.get('filename');

@@ -1,9 +1,10 @@
 'use client';
 
+import { normalizeRole } from '@/lib/roles';
 import { useUser } from '@clerk/nextjs';
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { Link } from '@/i18n/navigation';
+import { useRouter } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import { MapPin, Briefcase, Clock, Plus, Edit, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -40,7 +41,7 @@ export default function JobsPage() {
     const [filters, setFilters] = useState({ search: '', location: 'all', type: 'all' });
     const t = useTranslations('Jobs');
 
-    const isCompany = (user?.publicMetadata?.role as string) === 'company';
+    const isCompany = normalizeRole(user?.publicMetadata?.role) === 'company';
 
     useEffect(() => {
         fetchJobs();

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { requireRoleWithMongoUser } from '@/lib/viewer';
+import { STUDENT_ROLES as RESUME_ROLES } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import Resume from '@/models/Resume';
 import { Types } from 'mongoose';
@@ -63,14 +63,9 @@ async function getOwnedResume(userId: Types.ObjectId, id: string) {
  */
 export async function GET(req: NextRequest, { params }: RouteContext) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Authentication required', code: 'UNAUTHORIZED' } },
-                { status: 401 }
-            );
-        }
+        const { mongoUser, errorResponse } = await requireRoleWithMongoUser(RESUME_ROLES);
+        if (errorResponse) return errorResponse;
+        const session = { user: { id: String(mongoUser._id), name: mongoUser.name, email: mongoUser.email } };
 
         await connectDB();
 
@@ -140,14 +135,9 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
  */
 export async function PATCH(req: NextRequest, { params }: RouteContext) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Authentication required', code: 'UNAUTHORIZED' } },
-                { status: 401 }
-            );
-        }
+        const { mongoUser, errorResponse } = await requireRoleWithMongoUser(RESUME_ROLES);
+        if (errorResponse) return errorResponse;
+        const session = { user: { id: String(mongoUser._id), name: mongoUser.name, email: mongoUser.email } };
 
         await connectDB();
 
@@ -278,14 +268,9 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
  */
 export async function DELETE(req: NextRequest, { params }: RouteContext) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Authentication required', code: 'UNAUTHORIZED' } },
-                { status: 401 }
-            );
-        }
+        const { mongoUser, errorResponse } = await requireRoleWithMongoUser(RESUME_ROLES);
+        if (errorResponse) return errorResponse;
+        const session = { user: { id: String(mongoUser._id), name: mongoUser.name, email: mongoUser.email } };
 
         await connectDB();
 

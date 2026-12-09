@@ -16,7 +16,7 @@ export enum ApplicationStatus {
  */
 export interface IApplication extends Document {
     jobId: Types.ObjectId;
-    userId: Types.ObjectId;
+    userId: string;
     cvUrl: string; // Cloudinary URL
     coverLetter?: string;
     status: ApplicationStatus;
@@ -37,7 +37,7 @@ const ApplicationSchema = new Schema<IApplication>(
             required: [true, 'Job ID is required'],
         },
         userId: {
-            type: Schema.Types.ObjectId,
+            type: String,
             ref: 'User',
             required: [true, 'User ID is required'],
         },

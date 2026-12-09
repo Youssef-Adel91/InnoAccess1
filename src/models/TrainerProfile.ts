@@ -13,7 +13,7 @@ export enum TrainerStatus {
  * Trainer Profile Document Interface
  */
 export interface ITrainerProfile extends Document {
-    userId: Types.ObjectId; // 1-to-1 relationship with User
+    userId: string; // 1-to-1 relationship with User
     bio: string;
     linkedInUrl?: string;
     websiteUrl?: string;
@@ -32,7 +32,7 @@ export interface ITrainerProfile extends Document {
 const TrainerProfileSchema = new Schema<ITrainerProfile>(
     {
         userId: {
-            type: Schema.Types.ObjectId,
+            type: String,
             ref: 'User',
             required: [true, 'User ID is required'],
             unique: true, // Ensures 1-to-1 relationship

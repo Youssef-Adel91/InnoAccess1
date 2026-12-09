@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import Order, { OrderStatus } from '@/models/Order';
 import User from '@/models/User';
@@ -16,34 +17,9 @@ export async function POST(req: NextRequest) {
 
 async function handleRepair(req: NextRequest) {
     try {
-        const user = await currentUser();
-        let userRole = (user?.publicMetadata?.role) as string | undefined;
-
-        if (!user) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Unauthorized', code: 'UNAUTHORIZED' } },
-                { status: 403 }
-            );
-        }
-
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
         await connectDB();
-
-        if (userRole !== 'admin') {
-            const email = user.emailAddresses[0]?.emailAddress?.toLowerCase().trim();
-            if (email) {
-                const mongoUser = await User.findOne({ email });
-                if (mongoUser?.role === 'admin') {
-                    userRole = 'admin';
-                }
-            }
-        }
-
-        if (userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Admin access required', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
 
         // Optional query param or body param ?code=VOL_XXXX if admin wants a specific volunteer code
         const searchParams = req.nextUrl.searchParams;

@@ -32,7 +32,6 @@ export default function AdminOrdersPage() {
     const { user, isLoaded } = useUser();
     const router = useRouter();
     const t = useTranslations('Admin.orders');
-    const userRole = (user?.publicMetadata?.role) as string | undefined;
 
     const [orders, setOrders] = useState<Order[]>([]);
     const [loading, setLoading] = useState(true);

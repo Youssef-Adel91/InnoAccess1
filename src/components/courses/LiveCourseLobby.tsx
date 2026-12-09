@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Calendar, Clock, Video, Users, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 
 interface LiveCourseLobbyProps {
     course: {

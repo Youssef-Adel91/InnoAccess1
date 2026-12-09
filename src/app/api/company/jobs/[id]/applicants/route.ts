@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { connectDB } from '@/lib/db';
 import Job from '@/models/Job';
 import Application from '@/models/Application';
-import { authOptions } from '@/lib/auth';
+import { requireRole, resolveMongoUser, queryOwnerId } from '@/lib/viewer';
+import { COMPANY_ROLES } from '@/lib/roles';
 
 /**
  * GET /api/company/jobs/[id]/applicants
@@ -14,21 +14,20 @@ export async function GET(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session || session.user.role !== 'company') {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
+        const { viewer, errorResponse } = await requireRole(COMPANY_ROLES);
+        if (errorResponse) return errorResponse;
 
         await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
 
         const { id: jobId } = await params;
 
         // Verify job ownership
-        const job = await Job.findOne({
-            _id: jobId,
-            companyId: session.user.id,
-        });
+        const job = await Job.findOne(
+            viewer.role === 'admin'
+                ? { _id: jobId }
+                : { _id: jobId, companyId: queryOwnerId(mongoUser) }
+        );
 
         if (!job) {
             return NextResponse.json(

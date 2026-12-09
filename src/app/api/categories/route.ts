@@ -6,6 +6,7 @@ import Category from '@/models/Category';
  * GET /api/categories
  * Fetch all categories
  */
+// access: public: category list
 export async function GET() {
     try {
         await connectDB();

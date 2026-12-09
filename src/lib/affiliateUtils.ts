@@ -118,14 +118,14 @@ export function generateAffiliateCode(): string {
  * bug cannot fail a payment or an admin approval action.
  *
  * @param orderId      MongoDB ObjectId of the Order
- * @param buyerId      MongoDB ObjectId of the buyer (User)
+ * @param buyerId      User._id of the buyer (a string)
  * @param courseId     MongoDB ObjectId of the Course
  * @param saleAmount   The paid amount in CENTS (e.g. 20000 for 200 EGP)
  * @param refCode      The affiliate code from Order.affiliateRef (may be nullish)
  */
 export async function attributeAffiliateCommission(
     orderId:    Types.ObjectId,
-    buyerId:    Types.ObjectId,
+    buyerId:    string,
     courseId:   Types.ObjectId,
     saleAmount: number,
     refCode:    string | null | undefined

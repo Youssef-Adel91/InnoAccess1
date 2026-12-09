@@ -2,13 +2,13 @@ import mongoose, { Schema, Model, Document, Types } from 'mongoose';
 import { PayoutMethod, PayoutStatus } from './Payout';
 
 export interface ITrainerPayout extends Document {
-    trainerId:   Types.ObjectId;
+    trainerId:   string;
     amount:      number;
     method:      PayoutMethod;
     accountNumber: string;
     status:      PayoutStatus;
     adminNote?:  string;
-    processedBy?: Types.ObjectId;
+    processedBy?: string;
     processedAt?: Date;
     ledgerEntryIds: Types.ObjectId[];
     createdAt: Date;
@@ -18,7 +18,7 @@ export interface ITrainerPayout extends Document {
 const TrainerPayoutSchema = new Schema<ITrainerPayout>(
     {
         trainerId: {
-            type:     Schema.Types.ObjectId,
+            type:     String,
             ref:      'User',
             required: [true, 'Trainer ID is required'],
         },
@@ -49,7 +49,7 @@ const TrainerPayoutSchema = new Schema<ITrainerPayout>(
             maxlength: [500, 'Admin note cannot exceed 500 characters'],
         },
         processedBy: {
-            type: Schema.Types.ObjectId,
+            type: String,
             ref:  'User',
         },
         processedAt: {

@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
 import { useUser } from '@clerk/nextjs';
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 import {
     Plus, FileText, Trash2, Star, StarOff, Clock,
     Briefcase, GraduationCap, Wrench

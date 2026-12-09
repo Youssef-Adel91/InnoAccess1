@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { connectDB } from '@/lib/db';
 import Job, { JobStatus } from '@/models/Job';
 import { Types } from 'mongoose';
-import { authOptions } from '@/lib/auth';
+import { requireRole, resolveMongoUser } from '@/lib/viewer';
+import { COMPANY_ROLES } from '@/lib/roles';
 
 /**
  * GET /api/jobs/[id]
  * Get a single job by ID
  */
+// access: public: published job detail
 export async function GET(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
@@ -75,22 +76,11 @@ export async function PATCH(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session || session.user.role !== 'company') {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Unauthorized',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 401 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(COMPANY_ROLES);
+        if (errorResponse) return errorResponse;
 
         await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
 
         const { id } = await params;
 
@@ -110,7 +100,8 @@ export async function PATCH(
         }
 
         // Check ownership
-        if (job.companyId.toString() !== session.user.id) {
+        const ownerId = (mongoUser?._id ?? viewer.userId).toString();
+        if (viewer.role !== 'admin' && job.companyId.toString() !== ownerId) {
             return NextResponse.json(
                 {
                     success: false,
@@ -157,22 +148,11 @@ export async function DELETE(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Unauthorized',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 401 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(COMPANY_ROLES);
+        if (errorResponse) return errorResponse;
 
         await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
 
         const { id } = await params;
 
@@ -192,9 +172,10 @@ export async function DELETE(
         }
 
         // Check ownership or admin
+        const ownerId = (mongoUser?._id ?? viewer.userId).toString();
         if (
-            session.user.role !== 'admin' &&
-            job.companyId.toString() !== session.user.id
+            viewer.role !== 'admin' &&
+            job.companyId.toString() !== ownerId
         ) {
             return NextResponse.json(
                 {

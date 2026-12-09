@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { connectDB } from '@/lib/db';
 import Application from '@/models/Application';
 import Job from '@/models/Job';
 import { sendEmail, getJobAcceptanceEmailTemplate } from '@/lib/mail';
-import { authOptions } from '@/lib/auth';
+import { requireRole, resolveMongoUser } from '@/lib/viewer';
+import { COMPANY_ROLES } from '@/lib/roles';
 
 /**
  * POST /api/jobs/applications/[id]/approve
@@ -15,16 +15,11 @@ export async function POST(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Unauthorized', code: 'UNAUTHORIZED' } },
-                { status: 401 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(COMPANY_ROLES);
+        if (errorResponse) return errorResponse;
 
         await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
 
         const { id } = await params;
 
@@ -45,8 +40,9 @@ export async function POST(
         const userObj = application.userId as any;
 
         // Check if user is the job owner or admin
-        const isOwner = jobObj?.companyId?.toString() === session.user.id;
-        const isAdmin = session.user.role === 'admin';
+        const ownerId = (mongoUser?._id ?? viewer.userId).toString();
+        const isOwner = jobObj?.companyId?.toString() === ownerId;
+        const isAdmin = viewer.role === 'admin';
 
         if (!isOwner && !isAdmin) {
             return NextResponse.json(

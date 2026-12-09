@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import Order, { OrderStatus } from '@/models/Order';
 import User from '@/models/User';
@@ -12,35 +13,9 @@ import User from '@/models/User';
  */
 export async function GET(req: NextRequest) {
     try {
-        const clerkUser = await currentUser();
-        let userRole = (clerkUser?.publicMetadata?.role) as string | undefined;
-
-        if (!clerkUser) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Unauthorized', code: 'UNAUTHORIZED' } },
-                { status: 401 }
-            );
-        }
-
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
         await connectDB();
-
-        // Fallback to database role check if metadata not synced yet
-        if (userRole !== 'admin') {
-            const email = clerkUser.emailAddresses[0]?.emailAddress?.toLowerCase().trim();
-            if (email) {
-                const mongoUser = await User.findOne({ email }).select('role').lean();
-                if (mongoUser?.role === 'admin') {
-                    userRole = 'admin';
-                }
-            }
-        }
-
-        if (userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Admin access required', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
 
         const targetIds = [
             '6a6bd20bd7e79ffef95e9cb0',

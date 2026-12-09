@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { connectDB } from '@/lib/db';
 import Enrollment from '@/models/Enrollment';
 import Course from '@/models/Course';
-import { authOptions } from '@/lib/auth';
+import { requireRole, resolveMongoUser, queryOwnerId } from '@/lib/viewer';
+import { STUDENT_ROLES } from '@/lib/roles';
 
 /**
  * GET /api/user/upcoming-sessions
@@ -11,39 +11,15 @@ import { authOptions } from '@/lib/auth';
  */
 export async function GET(request: NextRequest) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Authentication required',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 401 }
-            );
-        }
-
-        // Only users can have enrollments
-        if (session.user.role !== 'user') {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Only users can access upcoming sessions',
-                        code: 'FORBIDDEN',
-                    },
-                },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(STUDENT_ROLES);
+        if (errorResponse) return errorResponse;
 
         await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
+        const targetUserId = queryOwnerId(mongoUser);
 
         // Get user's enrollments
-        const enrollments = await Enrollment.find({ userId: session.user.id })
+        const enrollments = await Enrollment.find({ userId: targetUserId })
             .populate('courseId')
             .lean();
 

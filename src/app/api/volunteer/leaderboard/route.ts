@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { VOLUNTEER_ROLES } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import User from '@/models/User';
 import Commission from '@/models/Commission';
@@ -11,28 +12,22 @@ import { getCommissionTier } from '@/lib/affiliateUtils';
  * Returns the top 10 volunteers globally, ranked by total number of
  * commissions (= total referral sales), with their tier information.
  *
- * Auth: Volunteer role only (using Clerk currentUser).
+ * Auth: Volunteer role only (lib/authz requireRole).
  */
 export async function GET() {
     try {
-        const clerkUser = await currentUser();
+        const { viewer, errorResponse } = await requireRole(VOLUNTEER_ROLES);
+        if (errorResponse) return errorResponse;
 
-        if (!clerkUser) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Authentication required', code: 'UNAUTHORIZED' } },
-                { status: 401 }
-            );
-        }
-
-        const email = clerkUser.emailAddresses[0]?.emailAddress?.toLowerCase().trim();
+        const email = viewer.email;
         await connectDB();
 
         const user = await User.findOne({ email }).select('_id role');
 
-        if (!user || (user.role !== 'volunteer' && user.role !== 'admin')) {
+        if (!user) {
             return NextResponse.json(
-                { success: false, error: { message: 'Volunteers only', code: 'FORBIDDEN' } },
-                { status: 403 }
+                { success: false, error: { message: 'User not found', code: 'NOT_FOUND' } },
+                { status: 404 }
             );
         }
 
@@ -53,11 +48,14 @@ export async function GET() {
             // Join with users to get names
             {
                 $lookup: {
-                    from:         'users',
-                    localField:   '_id',
-                    foreignField: '_id',
-                    as:           'user',
-                    pipeline:     [{ $project: { name: 1, _id: 1 } }],
+                    from: 'users',
+                    let:  { vid: '$_id' },
+                    // Compare as strings: legacy users' _id is a raw ObjectId, Clerk users' a string.
+                    pipeline: [
+                        { $match: { $expr: { $eq: [{ $toString: '$_id' }, '$$vid'] } } },
+                        { $project: { name: 1, _id: 1 } },
+                    ],
+                    as: 'user',
                 },
             },
             { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } },

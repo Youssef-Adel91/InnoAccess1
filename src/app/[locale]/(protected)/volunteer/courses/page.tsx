@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useUser }        from '@clerk/nextjs';
-import { redirect }     from 'next/navigation';
 import Link             from 'next/link';
 import { GraduationCap, Search, LayoutGrid, Wallet, TrendingUp } from 'lucide-react';
 import AffiliateCourseCard, { type AffiliateCourse } from '@/components/volunteer/AffiliateCourseCard';
@@ -99,10 +98,6 @@ export default function VolunteerCoursesPage() {
                 </div>
             </main>
         );
-    }
-
-    if (!isSignedIn) {
-        redirect('/dashboard');
     }
 
     // ── Filter ────────────────────────────────────────────────────────────────

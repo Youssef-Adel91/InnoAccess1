@@ -1,24 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { redirect } from 'next/navigation';
 import JobPostForm from '@/components/company/JobPostForm';
 
 export default function NewJobPage() {
-    const { user, isLoaded, isSignedIn } = useUser();
-
-    useEffect(() => {
-        if ((isLoaded && !isSignedIn) || (isSignedIn && (user?.publicMetadata?.role as string) !== 'company')) {
-            redirect('/dashboard');
-        }
-
-        // Redirect if company not approved
-        if (isSignedIn && (user?.publicMetadata?.role as string) === 'company' && !isSignedIn.user.isApproved) {
-            alert('Your company account is pending admin approval.');
-            redirect('/dashboard');
-        }
-    }, [isLoaded, isSignedIn]);
+    const { isLoaded } = useUser();
 
     if (!isLoaded) {
         return (

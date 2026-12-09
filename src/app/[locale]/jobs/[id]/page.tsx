@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useUser } from '@clerk/nextjs';
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 import { MapPin, Briefcase, DollarSign, Clock, Building2, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { normalizeRole, JOB_APPLICANT_ROLES } from '@/lib/roles';
 import CVUploadDialog from '@/components/jobs/CVUploadDialog';
 
 interface Job {
@@ -36,6 +37,9 @@ interface Job {
 export default function JobDetailsPage() {
     const params = useParams();
     const { user, isLoaded, isSignedIn } = useUser();
+    // Same allowlist the API enforces (/api/jobs/[id]/apply); UI affordance only.
+    const viewerRole = normalizeRole(user?.publicMetadata?.role);
+    const canApply = !!viewerRole && JOB_APPLICANT_ROLES.includes(viewerRole);
     const [job, setJob] = useState<Job | null>(null);
     const [loading, setLoading] = useState(true);
     const [applied, setApplied] = useState(false);
@@ -58,7 +62,7 @@ export default function JobDetailsPage() {
         }
 
         async function checkIfApplied() {
-            if (!isSignedIn || (user?.publicMetadata?.role as string) !== 'user') return;
+            if (!isSignedIn || !canApply) return;
 
             try {
                 const response = await fetch('/api/user/applications');
@@ -203,7 +207,7 @@ export default function JobDetailsPage() {
                                     onClick={handleApply}
                                     size="lg"
                                     variant="primary"
-                                    disabled={!isSignedIn || (user?.publicMetadata?.role as string) !== 'user' || applied}
+                                    disabled={!isSignedIn || !canApply || applied}
                                 >
                                     Apply Now
                                 </Button>
@@ -265,9 +269,9 @@ export default function JobDetailsPage() {
                                     <Button size="lg">Sign In</Button>
                                 </Link>
                             </>
-                        ) : (user?.publicMetadata?.role as string) !== 'user' ? (
+                        ) : !canApply ? (
                             <p className="text-gray-700">
-                                Only job seekers can apply for jobs
+                                Only student accounts can apply for jobs
                             </p>
                         ) : (
                             <>

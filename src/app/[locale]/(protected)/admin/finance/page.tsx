@@ -184,7 +184,6 @@ export default function AdminFinancePage() {
     const t = useTranslations('AdminFinance');
     const { user, isLoaded } = useUser();
     const router = useRouter();
-    const userRole = (user?.publicMetadata?.role) as string | undefined;
 
     const [activeTab, setActiveTab]       = useState<ActiveTab>('overview');
     const [summary,   setSummary]         = useState<FinanceSummary | null>(null);
@@ -206,13 +205,6 @@ export default function AdminFinancePage() {
     const [expSubmitting, setExpSubmitting] = useState(false);
 
     // ── Auth guard ────────────────────────────────────────────────────────────
-    useEffect(() => {
-        if (!isLoaded) return;
-        if (!user || userRole !== 'admin') {
-            router.push('/dashboard');
-        }
-    }, [isLoaded, user, userRole, router]);
-
     // ── Data fetching ─────────────────────────────────────────────────────────
     const showToast = useCallback((type: 'success' | 'error', msg: string) => {
         setToast({ type, msg });

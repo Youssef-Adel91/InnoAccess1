@@ -32,11 +32,7 @@ export default function ApplicantsPage() {
     const [sortBy, setSortBy] = useState<'newest' | 'oldest'>('newest');
 
     useEffect(() => {
-        if ((isLoaded && !isSignedIn) || (isSignedIn && (user?.publicMetadata?.role as string) !== 'company')) {
-            redirect('/dashboard');
-        }
-
-        if (status === 'authenticated' && (user?.publicMetadata?.role as string) === 'company') {
+        if (isLoaded && isSignedIn) {
             fetchApplicants();
         }
     }, [isLoaded, isSignedIn, jobId]);

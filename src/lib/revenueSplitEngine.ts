@@ -81,10 +81,10 @@ export interface SplitResult {
 interface ExecuteSplitInput {
     /** MongoDB ObjectId of the completed Order */
     orderId: Types.ObjectId;
-    /** MongoDB ObjectId of the buyer (student) */
-    buyerId: Types.ObjectId;
-    /** MongoDB ObjectId of the trainer who owns the course */
-    trainerId: Types.ObjectId;
+    /** User._id of the buyer (student): a string */
+    buyerId: string;
+    /** User._id of the trainer who owns the course: a string */
+    trainerId: string;
     /** MongoDB ObjectId of the course */
     courseId: Types.ObjectId;
     /** Sale amount in CENTS (e.g. 20000 for a 200 EGP course) — matches Order.amount */

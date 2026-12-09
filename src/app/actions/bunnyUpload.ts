@@ -1,6 +1,7 @@
 'use server';
 
-import { currentUser } from '@clerk/nextjs/server';
+import { assertRole } from '@/lib/viewer';
+import { ADMIN_ONLY, TRAINER_ROLES } from '@/lib/roles';
 import crypto from 'crypto';
 import { VideoStatus, VideoType } from '@/models/Course';
 import { Types } from 'mongoose';
@@ -11,15 +12,7 @@ import { Types } from 'mongoose';
  */
 export async function generateBunnyUploadSignature(videoTitle: string) {
     try {
-        const user = await currentUser();
-        const email = user?.emailAddresses[0]?.emailAddress || '';
-        const role = ((user?.publicMetadata?.role as string) || '').toLowerCase();
-        const isSuperAdmin = email === 'youssef.adel.shehata1@gmail.com';
-
-        // Only trainers and admins can upload videos
-        if (!user || (!isSuperAdmin && !['trainer', 'admin'].includes(role))) {
-            throw new Error('Unauthorized - only trainers and admins can upload videos');
-        }
+        await assertRole(TRAINER_ROLES, 'Unauthorized - only trainers and admins can upload videos');
 
         const libraryId = process.env.BUNNY_LIBRARY_ID!;
         const apiKey = process.env.BUNNY_API_KEY!;
@@ -105,15 +98,9 @@ export async function saveLessonVideo(data: {
     };
 }) {
     try {
-        const user = await currentUser();
-        const email = user?.emailAddresses[0]?.emailAddress || '';
-        const role = ((user?.publicMetadata?.role as string) || '').toLowerCase();
-        const isSuperAdmin = email === 'youssef.adel.shehata1@gmail.com';
-        const userId = user?.id;
-
-        if (!user || (!isSuperAdmin && !['trainer', 'admin'].includes(role))) {
-            throw new Error('Unauthorized');
-        }
+        const viewer = await assertRole(TRAINER_ROLES, 'Unauthorized');
+        const role = viewer.role;
+        const userId = viewer.userId;
 
         const { connectDB } = await import('@/lib/db');
         const Course = (await import('@/models/Course')).default;
@@ -194,14 +181,8 @@ export async function updateVideoStatus(data: {
     rejectionReason?: string;
 }) {
     try {
-        const user = await currentUser();
-        const email = user?.emailAddresses[0]?.emailAddress || '';
-        const role = ((user?.publicMetadata?.role as string) || '').toLowerCase();
-        const isSuperAdmin = email === 'youssef.adel.shehata1@gmail.com';
-
-        if (!user || (!isSuperAdmin && role !== 'admin')) {
-            throw new Error('Unauthorized - admin access required');
-        }
+        const viewer = await assertRole(ADMIN_ONLY, 'Unauthorized - admin access required');
+        const role = viewer.role;
 
         const { connectDB } = await import('@/lib/db');
         const Course = (await import('@/models/Course')).default;

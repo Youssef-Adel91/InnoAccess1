@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 import { CheckCircle, AlertCircle, ArrowRight } from 'lucide-react';
 import { ProfileCompletenessResult, fieldDisplayNames, getProfileStrength } from '@/lib/profileCompleteness';
 

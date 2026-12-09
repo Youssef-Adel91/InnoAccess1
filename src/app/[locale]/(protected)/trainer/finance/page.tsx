@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useUser }   from '@clerk/nextjs';
-import { redirect }     from 'next/navigation';
 import {
     Clock, CheckCircle, BadgeCheck, TrendingUp
 } from 'lucide-react';
@@ -102,10 +101,6 @@ export default function TrainerFinancePage() {
                 </div>
             </main>
         );
-    }
-
-    if (isLoaded && !isSignedIn) {
-        redirect('/dashboard');
     }
 
     const wallet  = data?.wallet  ?? { pendingBalance: 0, availableBalance: 0, totalEarned: 0, totalPaidOut: 0 };

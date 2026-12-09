@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { z } from 'zod';
 import { connectDB } from '@/lib/db';
 import Job from '@/models/Job';
 import Application, { ApplicationStatus } from '@/models/Application';
 import Notification, { NotificationType } from '@/models/Notification';
-import { authOptions } from '@/lib/auth';
+import { requireRole, resolveMongoUser } from '@/lib/viewer';
+import { JOB_APPLICANT_ROLES } from '@/lib/roles';
 
 /**
  * Application Schema
@@ -26,24 +26,18 @@ export async function POST(
 ) {
     try {
         const { id } = await params;
-        console.log('🔔 Job Application - Start:', id);
-        const session = await getServerSession(authOptions);
+        const { viewer, errorResponse } = await requireRole(JOB_APPLICANT_ROLES);
+        if (errorResponse) return errorResponse;
 
-        console.log('👤 User:', { exists: !!session, role: session?.user?.role });
-
-        if (!session || session.user.role !== 'user') {
-            console.log('❌ Unauthorized - not a user');
+        await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
+        if (!mongoUser) {
             return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Only users can apply for jobs',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 401 }
+                { success: false, error: { message: 'User profile not found', code: 'NOT_FOUND' } },
+                { status: 404 }
             );
         }
+        const applicantId = (mongoUser._id).toString();
 
         const body = await request.json();
         console.log('📋 Application data:', { cvUrl: body.cvUrl, hasCoverLetter: !!body.coverLetter });
@@ -103,7 +97,7 @@ export async function POST(
         // Check if user already applied
         const existingApplication = await Application.findOne({
             jobId: id,
-            userId: session.user.id,
+            userId: applicantId,
         });
 
         if (existingApplication) {
@@ -147,7 +141,7 @@ export async function POST(
         // Create application
         const application = await Application.create({
             jobId: id,
-            userId: session.user.id,
+            userId: applicantId,
             cvUrl: validationResult.data.cvUrl,
             coverLetter: validationResult.data.coverLetter,
             status: ApplicationStatus.PENDING,

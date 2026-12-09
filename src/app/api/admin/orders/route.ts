@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import User from '@/models/User';
 import Course from '@/models/Course';
@@ -11,46 +12,9 @@ import Order, { OrderStatus, PaymentMethod } from '@/models/Order';
  */
 export async function GET() {
     try {
-        const user = await currentUser();
-        let userRole = (user?.publicMetadata?.role) as string | undefined;
-
-        if (!user) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Unauthorized',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 403 }
-            );
-        }
-
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
         await connectDB();
-
-        if (userRole !== 'admin') {
-            const email = user.emailAddresses[0]?.emailAddress?.toLowerCase().trim();
-            if (email) {
-                const mongoUser = await User.findOne({ email });
-                if (mongoUser?.role === 'admin') {
-                    userRole = 'admin';
-                }
-            }
-        }
-
-        if (userRole !== 'admin') {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Unauthorized',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 403 }
-            );
-        }
 
         // Get pending manual, Vodafone Cash, Instapay orders OR any pending order with a receipt screenshot
         const orders = await Order.find({

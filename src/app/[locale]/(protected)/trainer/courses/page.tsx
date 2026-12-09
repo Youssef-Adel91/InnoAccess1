@@ -4,8 +4,8 @@ import { useLocale } from 'next-intl';
 import { formatCurrency } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { useRouter } from '@/i18n/navigation';
+import { Link } from '@/i18n/navigation';
 import { getTrainerCourses } from '@/app/actions/courseManagement';
 import { Plus, BookOpen, Users, Video, Trash2 } from 'lucide-react';
 
@@ -117,10 +117,6 @@ export default function TrainerDashboard() {
                 </div>
             </div>
         );
-    }
-
-    if (!isSignedIn || (user?.publicMetadata?.role as string) !== 'trainer') {
-        return null;
     }
 
     return (

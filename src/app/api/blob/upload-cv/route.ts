@@ -1,30 +1,21 @@
 import { put } from '@vercel/blob';
-import { getToken } from 'next-auth/jwt';
+import { requireRole } from '@/lib/authz';
+import type { Role } from '@/lib/roles';
+
+// Trainer applicants (student / pending_trainer) upload CVs; staff may too.
+const CV_UPLOAD_ROLES: readonly Role[] = ['trainer', 'pending_trainer', 'company', 'admin', 'student'];
 import { NextResponse } from 'next/server';
 
 /**
  * POST /api/blob/upload-cv?filename=<name>
  *
  * Edge Runtime route — streams a PDF CV directly to Vercel Blob.
- * Separate from /api/blob/upload (images only) because this route:
- *   - Accepts application/pdf exclusively.
- *   - Stores files under the `trainer-cvs/` prefix for organization.
- *   - Allows trainer, company, and admin roles (same as image upload).
- *
- * Called by TrainerRegistrationForm via XHR so upload progress is trackable.
  */
 export const runtime = 'edge';
 
 export async function POST(request: Request): Promise<Response> {
-    // JWT auth — Edge-compatible
-    const token = await getToken({
-        req: request as any,
-        secret: process.env.NEXTAUTH_SECRET,
-    });
-
-    if (!token || !['trainer', 'company', 'admin', 'user'].includes(token.role as string)) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const { viewer, errorResponse } = await requireRole(CV_UPLOAD_ROLES);
+    if (errorResponse) return errorResponse;
 
     const { searchParams } = new URL(request.url);
     const filename = searchParams.get('filename');

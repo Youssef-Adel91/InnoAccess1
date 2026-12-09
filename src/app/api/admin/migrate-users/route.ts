@@ -3,6 +3,7 @@ import { clerkClient } from '@clerk/nextjs/server';
 import { connectDB } from '@/lib/db';
 import User from '@/models/User';
 import { getViewerWithRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 
 interface FailedMigration {
     email: string;
@@ -14,13 +15,13 @@ interface FailedMigration {
  *
  * One-off API route to migrate users from existing MongoDB database to Clerk.
  *
- * Auth: Clerk admin (publicMetadata.role === 'admin') AND the MIGRATE_USERS_SECRET
+ * Auth: Clerk admin role AND the MIGRATE_USERS_SECRET
  * env var passed as ?secret=. With MIGRATE_USERS_SECRET unset the route is closed.
  */
 export async function POST(request: NextRequest) {
     try {
         // 1. Security check: admin only, plus a secret kept out of the code
-        const { viewer, allowed } = await getViewerWithRole(['admin']);
+        const { viewer, allowed } = await getViewerWithRole(ADMIN_ONLY);
         if (!allowed) {
             return NextResponse.json(
                 { success: false, error: { message: viewer ? 'Forbidden' : 'Unauthorized', code: viewer ? 'FORBIDDEN' : 'UNAUTHORIZED' } },

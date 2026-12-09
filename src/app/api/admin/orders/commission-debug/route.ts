@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import Order, { OrderStatus } from '@/models/Order';
 import User from '@/models/User';
@@ -14,22 +15,9 @@ import Commission from '@/models/Commission';
  */
 export async function GET(req: NextRequest) {
     try {
-        const clerkUser = await currentUser();
-        if (!clerkUser) {
-            return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-        }
-
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
         await connectDB();
-
-        const email = clerkUser.emailAddresses[0]?.emailAddress?.toLowerCase().trim();
-        const mongoUser = await User.findOne({ email }).select('role').lean();
-        const isAdmin =
-            (clerkUser.publicMetadata?.role === 'admin') ||
-            mongoUser?.role === 'admin';
-
-        if (!isAdmin) {
-            return NextResponse.json({ success: false, error: 'Admin only' }, { status: 403 });
-        }
 
         // --- Fetch all completed orders ---
         const completedOrders = await Order.find({ status: OrderStatus.COMPLETED })

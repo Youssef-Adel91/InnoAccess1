@@ -1,5 +1,5 @@
 import { Briefcase, GraduationCap, Users, Zap, Shield, Video } from 'lucide-react';
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
 
 export default function FeaturesPage() {

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import TrainerProfile from '@/models/TrainerProfile';
 import User from '@/models/User';
@@ -10,36 +11,9 @@ import User from '@/models/User';
  */
 export async function GET() {
     try {
-        const user = await currentUser();
-        if (!user) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Unauthorized - authentication required', code: 'UNAUTHORIZED' } },
-                { status: 401 }
-            );
-        }
-
-        let userRole = (user.publicMetadata?.role) as string | undefined;
-
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
         await connectDB();
-
-        if (userRole !== 'admin') {
-            const dbUser = await User.findOne({
-                $or: [
-                    { clerkId: user.id },
-                    { email: user.emailAddresses[0]?.emailAddress?.toLowerCase() }
-                ]
-            }).lean();
-            if (dbUser?.role === 'admin') {
-                userRole = 'admin';
-            }
-        }
-
-        if (userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Unauthorized - admin access required', code: 'UNAUTHORIZED' } },
-                { status: 403 }
-            );
-        }
 
         // Fetch all pending trainer profiles with user data
         const pendingProfiles = await TrainerProfile.find({

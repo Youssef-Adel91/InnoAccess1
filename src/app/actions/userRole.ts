@@ -1,6 +1,8 @@
 'use server';
 
 import { auth, clerkClient } from '@clerk/nextjs/server';
+import { writeRole } from '@/lib/roleWriter';
+import { normalizeRole } from '@/lib/roles';
 
 export type UserRole = 'student' | 'trainer' | 'pending_trainer' | 'volunteer' | 'company';
 
@@ -26,7 +28,7 @@ export async function setUserRole(role: UserRole) {
     const client = await clerkClient();
 
     // Onboarding sets the first role only; an existing role is never changed here.
-    const existing = (await client.users.getUser(userId)).publicMetadata?.role;
+    const existing = normalizeRole((await client.users.getUser(userId)).publicMetadata?.role);
     if (existing === role) {
         return { success: true, role };
     }
@@ -34,11 +36,7 @@ export async function setUserRole(role: UserRole) {
         throw new Error('Your account already has a role');
     }
 
-    await client.users.updateUserMetadata(userId, {
-        publicMetadata: {
-            role: role,
-        },
-    });
+    await writeRole(userId, role);
 
     return { success: true, role };
 }

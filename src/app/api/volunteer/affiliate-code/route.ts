@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { VOLUNTEER_ROLES } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import User from '@/models/User';
 import { generateAffiliateCode } from '@/lib/affiliateUtils';
@@ -10,20 +11,14 @@ import { generateAffiliateCode } from '@/lib/affiliateUtils';
  * Returns the volunteer's existing affiliate code, or generates a new one
  * lazily on first call.
  *
- * Auth: Volunteer role only (using Clerk currentUser).
+ * Auth: Volunteer role only (lib/authz requireRole).
  */
 export async function GET() {
     try {
-        const clerkUser = await currentUser();
+        const { viewer, errorResponse } = await requireRole(VOLUNTEER_ROLES);
+        if (errorResponse) return errorResponse;
 
-        if (!clerkUser) {
-            return NextResponse.json(
-                { success: false, error: { message: 'Authentication required', code: 'UNAUTHORIZED' } },
-                { status: 401 }
-            );
-        }
-
-        const email = clerkUser.emailAddresses[0]?.emailAddress?.toLowerCase().trim();
+        const email = viewer.email;
         await connectDB();
 
         const user = await User.findOne({ email }).select('_id role affiliateCode affiliateCodeGeneratedAt');
@@ -32,13 +27,6 @@ export async function GET() {
             return NextResponse.json(
                 { success: false, error: { message: 'User not found', code: 'NOT_FOUND' } },
                 { status: 404 }
-            );
-        }
-
-        if (user.role !== 'volunteer' && user.role !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Volunteers only', code: 'FORBIDDEN' } },
-                { status: 403 }
             );
         }
 

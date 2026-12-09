@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import {
@@ -91,13 +91,6 @@ export default function StudentApplicationsPage() {
         if (!isLoaded) return;
 
         if (!isSignedIn) {
-            router.push('/en/auth/login');
-            return;
-        }
-
-        const userRole = (user?.publicMetadata as { role?: string })?.role;
-        if (userRole && userRole !== 'student' && userRole !== 'user') {
-            router.push('/dashboard');
             return;
         }
 

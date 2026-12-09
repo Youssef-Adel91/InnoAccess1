@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
 import { Link } from '@/i18n/navigation';
 import { GraduationCap, Video, PlayCircle, Calendar, Clock, Filter } from 'lucide-react';
 
@@ -33,14 +33,6 @@ export default function StudentCoursesPage() {
         if (!isLoaded) return;
 
         if (!isSignedIn) {
-            router.push('/en/auth/login');
-            return;
-        }
-
-        const userRole = (user?.publicMetadata as { role?: string })?.role;
-        // Allow both 'student' and legacy 'user' roles to access their courses
-        if (userRole && userRole !== 'student' && userRole !== 'user') {
-            router.push('/dashboard');
             return;
         }
 

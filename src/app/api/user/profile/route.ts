@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { connectDB } from '@/lib/db';
 import User from '@/models/User';
-import { authOptions } from '@/lib/auth';
+import { requireViewer, resolveMongoUser } from '@/lib/viewer';
 
 /**
  * GET /api/user/profile
@@ -10,25 +9,16 @@ import { authOptions } from '@/lib/auth';
  */
 export async function GET(request: NextRequest) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Authentication required',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 401 }
-            );
-        }
+        const { viewer, errorResponse } = await requireViewer();
+        if (errorResponse) return errorResponse;
 
         await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
 
         // Fetch user with profile data
-        const user = await User.findById(session.user.id).select('-password').lean();
+        const user = mongoUser
+            ? await User.findById(mongoUser._id).select('-password').lean()
+            : null;
 
         if (!user) {
             return NextResponse.json(
@@ -70,25 +60,26 @@ export async function GET(request: NextRequest) {
  */
 export async function PUT(request: NextRequest) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Authentication required',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 401 }
-            );
-        }
+        const { viewer, errorResponse } = await requireViewer();
+        if (errorResponse) return errorResponse;
 
         const body = await request.json();
         const { profile, name, phone, location, bio, website, linkedin, avatar } = body;
 
         await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
+        if (!mongoUser) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    error: {
+                        message: 'User not found',
+                        code: 'NOT_FOUND',
+                    },
+                },
+                { status: 404 }
+            );
+        }
 
         // Build update object - support both nested profile object and flat fields
         const updateData: any = {};
@@ -114,7 +105,7 @@ export async function PUT(request: NextRequest) {
 
         // Update user profile
         const updatedUser = await User.findByIdAndUpdate(
-            session.user.id,
+            mongoUser._id,
             updateData,
             { new: true, runValidators: true }
         ).select('-password');

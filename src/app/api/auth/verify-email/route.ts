@@ -17,6 +17,7 @@ const verificationSchema = z.object({
  * POST /api/auth/verify-email
  * Verify email using OTP
  */
+// access: public: pre-auth
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json();

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { z } from 'zod';
 import { connectDB } from '@/lib/db';
 import Application, { ApplicationStatus } from '@/models/Application';
 import Job from '@/models/Job';
-import { authOptions } from '@/lib/auth';
+import { requireRole, resolveMongoUser, queryOwnerId } from '@/lib/viewer';
+import { COMPANY_ROLES } from '@/lib/roles';
 
 /**
  * Zod Schema for status update
@@ -23,13 +23,11 @@ export async function PATCH(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session || session.user.role !== 'company') {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
+        const { viewer, errorResponse } = await requireRole(COMPANY_ROLES);
+        if (errorResponse) return errorResponse;
 
         await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
 
         const { id: applicationId } = await params;
         const body = await request.json();
@@ -65,10 +63,11 @@ export async function PATCH(
         }
 
         // Verify job ownership
-        const job = await Job.findOne({
-            _id: application.jobId,
-            companyId: session.user.id,
-        });
+        const job = await Job.findOne(
+            viewer.role === 'admin'
+                ? { _id: application.jobId }
+                : { _id: application.jobId, companyId: queryOwnerId(mongoUser) }
+        );
 
         if (!job) {
             return NextResponse.json(

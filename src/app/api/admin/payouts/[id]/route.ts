@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import User from '@/models/User';
 import Payout, { PayoutStatus } from '@/models/Payout';
@@ -47,15 +48,8 @@ export async function PATCH(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role) as string | undefined;
-
-        if (!user || userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Admin access required', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
 
         const { id } = await params;
 
@@ -118,8 +112,8 @@ export async function PATCH(
             );
         }
 
-        const dbUser  = await User.findOne({ email: user.emailAddresses?.[0]?.emailAddress });
-        const adminId = dbUser?._id || new Types.ObjectId();
+        const dbUser  = await User.findOne({ email: viewer.email });
+        const adminId = String(dbUser?._id ?? viewer.userId);
         const now     = new Date();
 
         // ── APPROVED or PAID: simple status update ────────────────────────────
@@ -132,7 +126,7 @@ export async function PATCH(
             }
             await payout.save();
 
-            console.log(`✅ Payout ${id}: ${payout.status} → ${newStatus} by admin ${user.id}`);
+            console.log(`✅ Payout ${id}: ${payout.status} → ${newStatus} by admin ${viewer.userId}`);
 
             return NextResponse.json({
                 success: true,
@@ -200,7 +194,7 @@ export async function PATCH(
             await dbSession.commitTransaction();
 
             console.log(
-                `🔄 Payout ${id} REJECTED by admin ${user.id}. ` +
+                `🔄 Payout ${id} REJECTED by admin ${viewer.userId}. ` +
                 `Refunded EGP ${payout.amount} to volunteer ${payout.volunteerId}. ` +
                 `${payout.commissionIds.length} commission(s) restored to 'available'.`
             );

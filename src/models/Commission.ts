@@ -23,10 +23,10 @@ export enum CommissionStatus {
  */
 export interface ICommission extends Document {
     /** The volunteer who owns this commission */
-    volunteerId: Types.ObjectId;
+    volunteerId: string;
 
     /** The user who made the purchase */
-    buyerId: Types.ObjectId;
+    buyerId: string;
 
     /** The course that was purchased */
     courseId: Types.ObjectId;
@@ -72,12 +72,12 @@ export interface ICommission extends Document {
 const CommissionSchema = new Schema<ICommission>(
     {
         volunteerId: {
-            type:     Schema.Types.ObjectId,
+            type: String,
             ref:      'User',
             required: [true, 'Volunteer ID is required'],
         },
         buyerId: {
-            type:     Schema.Types.ObjectId,
+            type:     String,
             ref:      'User',
             required: [true, 'Buyer ID is required'],
         },

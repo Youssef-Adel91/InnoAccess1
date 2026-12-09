@@ -762,5 +762,13 @@
         "noCertificatesTitle": "لا توجد شهادات بعد",
         "noCertificatesBody": "ستظهر شهاداتك هنا عند إكمال دورة.",
         "issued": "صدرت في:"
+    },
+    "Roles": {
+        "student": "طالب",
+        "trainer": "مدرّب",
+        "pendingTrainer": "مدرّب (قيد المراجعة)",
+        "company": "شركة",
+        "volunteer": "متطوّع",
+        "admin": "مشرف"
     }
 }

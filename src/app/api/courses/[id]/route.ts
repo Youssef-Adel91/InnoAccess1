@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { connectDB } from '@/lib/db';
 import Course from '@/models/Course';
 import Enrollment from '@/models/Enrollment';
-import { authOptions } from '@/lib/auth';
 import { Types } from 'mongoose';
-import { getViewer, courseAudienceRole } from '@/lib/viewer';
+import { getViewer, courseAudienceRole, requireRole, resolveMongoUser } from '@/lib/viewer';
+import { TRAINER_OR_COMPANY_ROLES } from '@/lib/roles';
 import {
     PUBLISHED_COURSE_FILTER,
     PUBLIC_COURSE_DETAIL_PROJECTION,
@@ -22,6 +21,7 @@ import {
  * commercial data are never part of this response. Enrolled students, the
  * owner and admins get playable content from GET /api/courses/[id]/content.
  */
+// access: public: published course detail, audience-filtered by viewer role
 export async function GET(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
@@ -109,22 +109,11 @@ export async function DELETE(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session || !['trainer', 'company', 'admin'].includes(session.user.role)) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Unauthorized - must be a trainer, company, or admin',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(TRAINER_OR_COMPANY_ROLES);
+        if (errorResponse) return errorResponse;
 
         await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
 
         const { id } = await params;
 
@@ -144,8 +133,9 @@ export async function DELETE(
             );
         }
 
-        // Verify ownership
-        if (course.trainerId.toString() !== session.user.id) {
+        // Verify ownership (or admin)
+        const ownerId = (mongoUser?._id ?? viewer.userId).toString();
+        if (viewer.role !== 'admin' && course.trainerId.toString() !== ownerId) {
             return NextResponse.json(
                 {
                     success: false,

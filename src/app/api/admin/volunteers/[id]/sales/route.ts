@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireRole } from '@/lib/viewer';
+import { ADMIN_ONLY } from '@/lib/roles';
 import { connectDB } from '@/lib/db';
 import Commission from '@/models/Commission';
 import User, { UserRole } from '@/models/User';
@@ -20,17 +21,11 @@ export async function GET(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const user = await currentUser();
-        const userRole = (user?.publicMetadata?.role) as string | undefined;
-        if (!user || userRole !== 'admin') {
-            return NextResponse.json(
-                { success: false, error: { message: 'Forbidden', code: 'FORBIDDEN' } },
-                { status: 403 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        if (errorResponse) return errorResponse;
 
         const { id } = await params;
-        if (!mongoose.Types.ObjectId.isValid(id)) {
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
             return NextResponse.json(
                 { success: false, error: { message: 'Invalid volunteer ID', code: 'INVALID_ID' } },
                 { status: 400 }
@@ -57,7 +52,7 @@ export async function GET(
             );
         }
 
-        const volunteerId = new mongoose.Types.ObjectId(id);
+        const volunteerId = id; // string ref (User._id)
 
         // Fetch commissions with course title via $lookup
         const [sales, totalArr] = await Promise.all([
@@ -100,7 +95,7 @@ export async function GET(
             success: true,
             data: {
                 volunteer: {
-                    _id:           (volunteer._id as mongoose.Types.ObjectId).toString(),
+                    _id:           String(volunteer._id),
                     name:          volunteer.name,
                     email:         volunteer.email,
                     affiliateCode: volunteer.affiliateCode,

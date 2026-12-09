@@ -8,7 +8,6 @@ import { ArrowLeft, Mail, Send, Loader2, CheckCircle } from 'lucide-react';
 export default function BroadcastPage() {
     const { user, isLoaded } = useUser();
     const router = useRouter();
-    const userRole = (user?.publicMetadata?.role) as string | undefined;
 
     const [subject, setSubject] = useState('');
     const [message, setMessage] = useState('');

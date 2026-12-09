@@ -1,5 +1,6 @@
 'use client';
 
+import { normalizeRole } from '@/lib/roles';
 import { formatCurrency } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
@@ -431,7 +432,7 @@ export default function CourseDetailPage() {
                                 )}
 
                                 {/* Volunteer Affiliate Action */}
-                                {user?.publicMetadata?.role === 'volunteer' && (
+                                {normalizeRole(user?.publicMetadata?.role) === 'volunteer' && (
                                     <div className="mt-4 pt-4 border-t border-gray-100">
                                         <Button
                                             variant="outline"

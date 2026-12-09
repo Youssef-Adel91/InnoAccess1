@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { connectDB } from '@/lib/db';
 import Job from '@/models/Job';
-import { authOptions } from '@/lib/auth';
+import { requireRole, resolveMongoUser } from '@/lib/viewer';
+import { COMPANY_ROLES } from '@/lib/roles';
 
 /**
  * GET /api/jobs/[id]/applicants
@@ -15,22 +15,11 @@ export async function GET(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: {
-                        message: 'Authentication required',
-                        code: 'UNAUTHORIZED',
-                    },
-                },
-                { status: 401 }
-            );
-        }
+        const { viewer, errorResponse } = await requireRole(COMPANY_ROLES);
+        if (errorResponse) return errorResponse;
 
         await connectDB();
+        const mongoUser = await resolveMongoUser(viewer);
 
         const { id } = await params;
 
@@ -49,9 +38,10 @@ export async function GET(
             );
         }
 
-        // SECURITY: Verify ownership using proper ObjectId comparison
-        const isOwner = job.companyId.equals(session.user.id);
-        const isAdmin = session.user.role === 'admin';
+        // SECURITY: Verify ownership
+        const ownerId = (mongoUser?._id ?? viewer.userId).toString();
+        const isOwner = job.companyId.toString() === ownerId;
+        const isAdmin = viewer.role === 'admin';
 
         if (!isOwner && !isAdmin) {
             return NextResponse.json(

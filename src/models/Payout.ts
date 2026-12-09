@@ -38,7 +38,7 @@ export enum PayoutStatus {
  * It is NOT stored on the User profile for privacy reasons.
  */
 export interface IPayout extends Document {
-    volunteerId:   Types.ObjectId;
+    volunteerId:   string;
 
     /** Requested withdrawal amount in EGP */
     amount: number;
@@ -57,7 +57,7 @@ export interface IPayout extends Document {
     adminNote?: string;
 
     /** Admin who processed this payout request */
-    processedBy?: Types.ObjectId;
+    processedBy?: string;
 
     /** Timestamp of admin action */
     processedAt?: Date;
@@ -77,7 +77,7 @@ export interface IPayout extends Document {
 const PayoutSchema = new Schema<IPayout>(
     {
         volunteerId: {
-            type:     Schema.Types.ObjectId,
+            type:     String,
             ref:      'User',
             required: [true, 'Volunteer ID is required'],
         },
@@ -108,7 +108,7 @@ const PayoutSchema = new Schema<IPayout>(
             maxlength: [500, 'Admin note cannot exceed 500 characters'],
         },
         processedBy: {
-            type: Schema.Types.ObjectId,
+            type: String,
             ref:  'User',
         },
         processedAt: {
