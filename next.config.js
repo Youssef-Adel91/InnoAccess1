@@ -94,14 +94,14 @@ const nextConfig = {
                         key: 'Content-Security-Policy',
                         value: [
                             "default-src 'self'",
-                            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://*.clerk.accounts.dev https://*.clerk.com https://clerk.com",
+                            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://*.clerk.accounts.dev https://*.clerk.com https://clerk.com https://clerk.innoaccess.tech",
                             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
                             "font-src 'self' https://fonts.gstatic.com",
                             "img-src 'self' data: https: blob: https://img.youtube.com https://img.clerk.com https://*.clerk.com https://*.clerk.accounts.dev",
                             "media-src 'self' blob: https://res.cloudinary.com https://video.bunnycdn.com",
-                            "connect-src 'self' https://challenges.cloudflare.com https://api.cloudinary.com https://res.cloudinary.com https://upload.cloudinary.com https://video.bunnycdn.com https://*.clerk.accounts.dev https://*.clerk.com https://clerk.com wss://*.clerk.accounts.dev https://clerk-telemetry.com https://*.clerk-telemetry.com",
+                            "connect-src 'self' https://challenges.cloudflare.com https://api.cloudinary.com https://res.cloudinary.com https://upload.cloudinary.com https://video.bunnycdn.com https://*.clerk.accounts.dev https://*.clerk.com https://clerk.com wss://*.clerk.accounts.dev https://clerk.innoaccess.tech https://clerk-telemetry.com https://*.clerk-telemetry.com",
                             // Added YouTube domains for embedded video player
-                            "frame-src 'self' https://challenges.cloudflare.com https://iframe.mediadelivery.net https://www.youtube.com https://youtube.com https://*.clerk.accounts.dev https://*.clerk.com",
+                            "frame-src 'self' https://challenges.cloudflare.com https://iframe.mediadelivery.net https://www.youtube.com https://youtube.com https://*.clerk.accounts.dev https://*.clerk.com https://clerk.innoaccess.tech https://accounts.innoaccess.tech",
                             "worker-src 'self' blob:",
                         ].join('; '),
                     },
