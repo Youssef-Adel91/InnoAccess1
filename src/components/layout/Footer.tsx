@@ -36,7 +36,11 @@ export function Footer({ locale = 'en' }: FooterProps) {
             { name: t('links.aboutUs'), href: '/about' },
             { name: t('links.contact'),  href: '/contact' },
         ],
-        legal: [] as { name: string; href: string }[],
+        legal: [
+            { name: t('links.terms'),   href: '/terms' },
+            { name: t('links.privacy'), href: '/privacy' },
+            { name: t('links.refund'),  href: '/refund' },
+        ],
     };
 
     const social = [
@@ -106,7 +110,7 @@ export function Footer({ locale = 'en' }: FooterProps) {
                         </ul>
                     </div>
 
-                    {/* Legal Links — only rendered when entries exist */}
+                    {/* Legal Links */}
                     {navigation.legal.length > 0 && (
                         <div>
                             <h3 className="text-white text-sm font-semibold tracking-wider uppercase mb-4">

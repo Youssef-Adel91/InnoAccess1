@@ -58,7 +58,10 @@
             "postJob": "Post a Job",
             "teachOnInnoAccess": "Teach on InnoAccess",
             "aboutUs": "About Us",
-            "contact": "Contact"
+            "contact": "Contact",
+            "terms": "Terms of Use",
+            "privacy": "Privacy Policy",
+            "refund": "Refund Policy"
         },
         "social": {
             "followLabel": "Follow us on {platform} (opens in new tab)"

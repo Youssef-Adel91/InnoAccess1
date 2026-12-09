@@ -58,7 +58,10 @@
             "postJob": "انشر وظيفة",
             "teachOnInnoAccess": "درّس على إنو أكسس",
             "aboutUs": "عن المنصة",
-            "contact": "تواصل معنا"
+            "contact": "تواصل معنا",
+            "terms": "شروط الاستخدام",
+            "privacy": "سياسة الخصوصية",
+            "refund": "سياسة الاسترداد"
         },
         "social": {
             "followLabel": "تابعنا على {platform} (يفتح في نافذة جديدة)"
