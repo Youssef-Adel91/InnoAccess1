@@ -17,7 +17,7 @@ export const SOCIAL_LINKS = {
 export const CONTACT_EMAIL = 'innoaccess2@gmail.com';
 // Public support phone in E.164 form (e.g. '+201xxxxxxxxx'). Empty = phone row hidden,
 // so no placeholder number is ever shown.
-export const CONTACT_PHONE = '';
+export const CONTACT_PHONE = '+201002804304';
 
 // ─── Type Helpers ──────────────────────────────────────────────────────────────
 export type SocialPlatform = keyof typeof SOCIAL_LINKS;
