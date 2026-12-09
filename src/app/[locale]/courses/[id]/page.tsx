@@ -297,9 +297,9 @@ export default function CourseDetailPage() {
                                     <Users className="h-5 w-5 mr-1" />
                                     {course.enrollmentCount || 0} students
                                 </span>
-                                {course.courseType === 'RECORDED' && (
+                                {course.courseType === 'RECORDED' && totalDuration > 0 && (
                                     <span className="flex items-center">
-                                        <Clock className="h-5 w-5 mr-1" />
+                                        <Clock className="h-5 w-5 mr-1" aria-hidden="true" />
                                         {Math.floor(totalDuration / 60)} min
                                     </span>
                                 )}
@@ -327,7 +327,7 @@ export default function CourseDetailPage() {
                                     ) : (
                                         <div>
                                             {course.originalPrice && course.originalPrice > course.price && (
-                                                <p className="text-xl font-medium text-gray-400 line-through mb-1">
+                                                <p className="text-xl font-medium text-gray-600 line-through mb-1">
                                                     {formatCurrency(course.originalPrice, locale)}
                                                 </p>
                                             )}
@@ -406,10 +406,12 @@ export default function CourseDetailPage() {
                                         <Video className="h-4 w-4 mr-2" />
                                         {course.modules.length} modules
                                     </p>
+                                    {totalDuration > 0 && (
                                     <p className="flex items-center">
                                         <Clock className="h-4 w-4 mr-2" />
                                         {Math.floor(totalDuration / 3600)}h {Math.floor((totalDuration % 3600) / 60)}m
                                     </p>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -483,9 +485,15 @@ export default function CourseDetailPage() {
                                 )}
                             </div>
                         ) : (
-                            /* RECORDED Course Modules */
+                            /* RECORDED Course Modules: only real, approved lessons are listed */
+                            totalLessons === 0 ? (
+                                <div className="bg-white rounded-lg shadow-md p-8 text-center" role="status">
+                                    <h3 className="font-semibold text-gray-900">{t('noLessonsTitle')}</h3>
+                                    <p className="mt-2 text-gray-700">{t('noLessonsBody')}</p>
+                                </div>
+                            ) : (
                             <div className="space-y-4">
-                                {course.modules.map((module, index) => (
+                                {course.modules.filter((m) => m.videos.some((v) => v.status === 'approved')).map((module, index) => (
                                     <div key={module._id} className="bg-white rounded-lg shadow-md overflow-hidden">
                                         <div className="px-6 py-4 bg-gray-50 border-b">
                                             <h3 className="font-semibold text-gray-900">
@@ -525,6 +533,7 @@ export default function CourseDetailPage() {
                                     </div>
                                 ))}
                             </div>
+                            )
                         )}
                     </div>
 

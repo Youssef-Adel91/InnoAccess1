@@ -532,7 +532,9 @@
     "CourseDetails": {
         "generateAffiliateLink": "Generate Affiliate Link",
         "linkCopied": "Affiliate Link Copied!",
-        "affiliateCopyText": "{description}\n\nEnroll now via my link: {url}"
+        "affiliateCopyText": "{description}\n\nEnroll now via my link: {url}",
+        "noLessonsTitle": "Lessons are not available yet",
+        "noLessonsBody": "This course has no published lessons at the moment. Please check back soon."
     },
     "AdminFinance": {
         "title": "Finance & Accounting",

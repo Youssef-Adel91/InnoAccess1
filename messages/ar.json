@@ -532,7 +532,9 @@
     "CourseDetails": {
         "generateAffiliateLink": "توليد رابط التسويق",
         "linkCopied": "تم نسخ رابط التسويق!",
-        "affiliateCopyText": "{description}\n\nسجل الآن عبر الرابط الخاص بي: {url}"
+        "affiliateCopyText": "{description}\n\nسجل الآن عبر الرابط الخاص بي: {url}",
+        "noLessonsTitle": "الدروس غير متاحة بعد",
+        "noLessonsBody": "لا توجد دروس منشورة في هذه الدورة حاليًا. يُرجى المراجعة لاحقًا."
     },
     "AdminFinance": {
         "title": "المالية والمحاسبة",

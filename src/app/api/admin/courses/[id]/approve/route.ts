@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { currentUser } from '@clerk/nextjs/server';
 import { connectDB } from '@/lib/db';
-import Course, { CourseStatus, ICourseContract } from '@/models/Course';
+import Course, { CourseStatus, ICourseContract, getPublishBlocker } from '@/models/Course';
 import { Types } from 'mongoose';
 
 export async function POST(
@@ -37,6 +37,11 @@ export async function POST(
 
         if (course.status !== CourseStatus.PENDING_APPROVAL) {
             return NextResponse.json({ error: 'Course is not pending approval' }, { status: 400 });
+        }
+
+        const blocker = getPublishBlocker(course, { requireApproved: true });
+        if (blocker) {
+            return NextResponse.json({ error: blocker }, { status: 400 });
         }
 
         const now = new Date();
