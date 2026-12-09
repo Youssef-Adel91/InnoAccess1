@@ -1,10 +1,11 @@
 'use client';
 
+import { formatCurrency } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import { Link } from '@/i18n/navigation';
 import { GraduationCap, Clock, Users, Star, BookOpen, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 
 interface Course {
     _id: string;
@@ -31,12 +32,12 @@ interface Course {
     };
 }
 
-function formatPrice(cents: number): string {
-    return `${(cents / 100).toFixed(0)} EGP`;
-}
 
 export default function CoursesPage() {
+    const locale = useLocale();
     const t = useTranslations('Courses');
+    const tCat = useTranslations('Categories');
+    const catName = (c: { name: string; slug?: string }) => (c.slug && tCat.has(c.slug) ? tCat(c.slug) : c.name);
     const [courses, setCourses] = useState<Course[]>([]);
     const [categories, setCategories] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -139,7 +140,7 @@ export default function CoursesPage() {
                                 <option value="all">{t('filters.allCategories')}</option>
                                 {categories.map((cat) => (
                                     <option key={cat._id} value={cat._id}>
-                                        {cat.name}
+                                        {catName(cat)}
                                     </option>
                                 ))}
                             </select>
@@ -215,17 +216,17 @@ export default function CoursesPage() {
                                             </span>
                                         );
                                     })() : null}
-                                    <span className="absolute top-3 right-3 bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-semibold flex items-center gap-2">
+                                    <span className="absolute top-3 end-3 bg-blue-700 text-white px-3 py-1 rounded-full text-sm font-semibold flex items-center gap-2">
                                         {course.isFree ? (
                                             <span>{t('free')}</span>
                                         ) : (
                                             <>
                                                 {course.originalPrice && course.originalPrice > course.price && (
-                                                    <span className="line-through text-blue-200 text-xs">
-                                                        {formatPrice(course.originalPrice)}
+                                                    <span className="line-through text-white text-xs opacity-100">
+                                                        {formatCurrency(course.originalPrice, locale)}
                                                     </span>
                                                 )}
-                                                <span>{formatPrice(course.price)}</span>
+                                                <span>{formatCurrency(course.price, locale)}</span>
                                             </>
                                         )}
                                     </span>
@@ -234,7 +235,7 @@ export default function CoursesPage() {
                                 {/* Content */}
                                 <div className="p-6">
                                     <span className="inline-block px-3 py-1 bg-blue-100 text-blue-800 text-xs font-medium rounded-full mb-3">
-                                        {course.categoryId.name}
+                                        {catName(course.categoryId)}
                                     </span>
 
                                     <h2 className="text-lg font-bold text-gray-900 mb-2 line-clamp-2">

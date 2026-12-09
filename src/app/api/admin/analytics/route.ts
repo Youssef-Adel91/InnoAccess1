@@ -141,12 +141,12 @@ export async function GET() {
                         thumbnail:       '$course.thumbnail',
                         courseType:      '$course.courseType',
                         isFree:          '$course.isFree',
-                        priceEGP:        { $divide: ['$course.price', 1] }, // price is whole EGP per schema
+                        priceEGP:        { $divide: ['$course.price', 100] }, // price is stored in piastres
                         enrollmentCount: 1,
                         paidCount:       1,
                         // Revenue estimate: paidCount × course price
                         revenueEstimate: {
-                            $multiply: ['$paidCount', '$course.price'],
+                            $multiply: ['$paidCount', { $divide: ['$course.price', 100] }], // piastres -> EGP
                         },
                     },
                 },

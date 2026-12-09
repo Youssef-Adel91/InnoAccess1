@@ -374,7 +374,7 @@ export default function AdminCoursesPage() {
                                                     </span>
                                                 ) : (
                                                     <span className="font-medium text-gray-900">
-                                                        {formatEGP(course.price)}
+                                                        {formatEGP(course.price / 100)}
                                                     </span>
                                                 )}
                                             </td>

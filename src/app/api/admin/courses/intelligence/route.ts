@@ -183,7 +183,7 @@ export async function GET(req: NextRequest) {
                                         0,
                                     ],
                                 },
-                                '$price',
+                                { $divide: ['$price', 100] }, // piastres -> EGP
                             ],
                         },
 

@@ -36,7 +36,11 @@ export function Footer({ locale = 'en' }: FooterProps) {
             { name: t('links.aboutUs'), href: '/about' },
             { name: t('links.contact'),  href: '/contact' },
         ],
-        legal: [] as { name: string; href: string }[],
+        legal: [
+            { name: t('links.terms'),   href: '/terms' },
+            { name: t('links.privacy'), href: '/privacy' },
+            { name: t('links.refund'),  href: '/refund' },
+        ],
     };
 
     const social = [
@@ -106,7 +110,7 @@ export function Footer({ locale = 'en' }: FooterProps) {
                         </ul>
                     </div>
 
-                    {/* Legal Links — only rendered when entries exist */}
+                    {/* Legal Links */}
                     {navigation.legal.length > 0 && (
                         <div>
                             <h3 className="text-white text-sm font-semibold tracking-wider uppercase mb-4">
@@ -131,7 +135,7 @@ export function Footer({ locale = 'en' }: FooterProps) {
                 {/* Social Media & Copyright */}
                 <div className="mt-12 pt-8 border-t border-gray-800">
                     <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-                        <p className="text-sm text-gray-500 order-2 sm:order-1">
+                        <p className="text-sm text-gray-400 order-2 sm:order-1">
                             {t('copyright', { year: new Date().getFullYear() })}
                         </p>
                         <div className="flex items-center gap-2 order-1 sm:order-2">

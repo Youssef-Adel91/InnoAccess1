@@ -355,3 +355,26 @@ const Course: Model<ICourse> = mongoose.models.Course || mongoose.model<ICourse>
 
 export default Course;
 
+
+
+/**
+ * A course may only go live with real content.
+ * RECORDED: at least one admin-approved lesson. LIVE: a scheduled session.
+ * Returns an error message, or null when the course is publishable.
+ */
+export function getPublishBlocker(
+    course: Pick<ICourse, 'courseType' | 'modules' | 'liveSession'>,
+    opts: { requireApproved: boolean }
+): string | null {
+    if (course.courseType === CourseType.LIVE) {
+        return course.liveSession ? null : 'A live course needs a scheduled session before it can be published.';
+    }
+    const lessons = (course.modules || []).flatMap((m) => m.videos || []);
+    const ok = lessons.filter((v) =>
+        opts.requireApproved ? v.status === VideoStatus.APPROVED : v.status !== VideoStatus.REJECTED
+    );
+    if (ok.length > 0) return null;
+    return opts.requireApproved
+        ? 'This course has no approved lessons. Approve at least one lesson video first.'
+        : 'Add at least one lesson before submitting the course for approval.';
+}

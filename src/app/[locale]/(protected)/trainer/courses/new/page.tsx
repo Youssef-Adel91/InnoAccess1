@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createCourse, getAllCategories } from '@/app/actions/courseManagement';
 import { uploadCourseThumbnail } from '@/app/actions/uploadCourseThumbnail';
 import { CourseType } from '@/types/course';
-import { ArrowLeft, Upload, DollarSign, Video, Calendar } from 'lucide-react';
+import { ArrowLeft, Upload, Banknote, Video, Calendar } from 'lucide-react';
 import Link from 'next/link';
 
 interface Category {
@@ -408,11 +408,11 @@ export default function CreateCoursePage() {
                         <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                                    Current Price (USD) *
+                                    Current Price (EGP) *
                                 </label>
                                 <div className="relative">
                                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                        <DollarSign className="h-5 w-5 text-gray-400" />
+                                        <Banknote className="h-5 w-5 text-gray-400" />
                                     </div>
                                     <input
                                         type="number"
@@ -421,18 +421,18 @@ export default function CreateCoursePage() {
                                         required={!isFree}
                                         min="0"
                                         step="0.01"
-                                        placeholder="49.99"
+                                        placeholder="500"
                                         className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                     />
                                 </div>
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                                    Original Price (Optional)
+                                    Original Price in EGP (Optional)
                                 </label>
                                 <div className="relative">
                                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                        <DollarSign className="h-5 w-5 text-gray-400" />
+                                        <Banknote className="h-5 w-5 text-gray-400" />
                                     </div>
                                     <input
                                         type="number"
@@ -440,7 +440,7 @@ export default function CreateCoursePage() {
                                         onChange={(e) => setOriginalPrice(e.target.value)}
                                         min="0"
                                         step="0.01"
-                                        placeholder="99.99 (Crossed out)"
+                                        placeholder="1000 (crossed out)"
                                         className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                     />
                                 </div>

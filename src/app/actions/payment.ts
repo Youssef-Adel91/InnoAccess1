@@ -22,6 +22,8 @@ import { initiateCardPayment, initiateWalletPayment, BillingData } from '@/lib/p
 import { CURRENCY } from '@/lib/payment-constants';
 import { sendEmail } from '@/lib/mail';
 import { cookies } from 'next/headers';
+import { createNotification } from '@/lib/notifications';
+import { NotificationType } from '@/models/Notification';
 import { attributeAffiliateCommission } from '@/lib/affiliateUtils';
 import { executeRevenueSplit } from '@/lib/revenueSplitEngine';
 
@@ -208,12 +210,16 @@ export async function initPaymobPayment(
             affiliateRef,  // undefined if no referral cookie
         });
 
-        // Prepare billing data
+        // Prepare billing data. Paymob accepts 'NA' for unknown fields; never send
+        // invented contact details on a real payment.
+        if (!user.email) {
+            throw new Error('An email address is required to pay online');
+        }
         const billingData: BillingData = {
-            email: user.email || 'student@innoaccess.com',
+            email: user.email,
             first_name: user.name?.split(' ')[0] || 'Student',
             last_name: user.name?.split(' ').slice(1).join(' ') || 'User',
-            phone_number: phoneNumber || '+20100000000',
+            phone_number: phoneNumber || 'NA',
             city: 'Cairo',
             country: 'EG',
         };
@@ -385,6 +391,15 @@ export async function approveManualPayment(orderId: string) {
         console.log('courseId type:', typeof order.courseId);
         console.log('courseId:', order.courseId);
 
+        // In-site notification: the course is now unlocked
+        await createNotification({
+            userId: String((order.userId as any)?._id ?? order.userId),
+            type: NotificationType.PAYMENT_SUCCESS,
+            title: 'Payment approved, your course is unlocked / تم قبول الدفع وتم فتح الدورة',
+            message: `You can now start ${(order.courseId as any)?.title ?? 'your course'}. / يمكنك الآن بدء الدورة.`,
+            link: `/courses/${String((order.courseId as any)?._id ?? order.courseId)}`,
+        });
+
         // Send approval email
         if (order.userId && typeof order.userId === 'object' && 'email' in order.userId && order.userId.email) {
             const userName = typeof order.userId === 'object' && 'name' in order.userId ? order.userId.name : 'User';
@@ -518,6 +533,14 @@ export async function rejectManualPayment(orderId: string, reason: string) {
         order.reviewedBy = user._id;
         order.reviewedAt = new Date();
         await order.save();
+
+        await createNotification({
+            userId: String((order.userId as any)?._id ?? order.userId),
+            type: NotificationType.PAYMENT_FAILED,
+            title: 'Payment was not approved / لم يتم قبول الدفع',
+            message: `${reason || ''} You can submit a new transfer from the course page. / يمكنك إرسال تحويل جديد من صفحة الدورة.`.trim(),
+            link: `/courses/${String((order.courseId as any)?._id ?? order.courseId)}`,
+        });
 
         // Send rejection email
         if (order.userId && typeof order.userId === 'object' && 'email' in order.userId && order.userId.email) {

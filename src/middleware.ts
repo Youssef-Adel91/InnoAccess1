@@ -17,6 +17,7 @@ const isPublicRoute = createRouteMatcher([
     '/:locale/contact',
     '/:locale/privacy',
     '/:locale/terms',
+    '/:locale/refund',
     '/api/webhooks/(.*)',
     '/api/public/(.*)',
     '/api/notifications/(.*)',

@@ -98,7 +98,10 @@ export default function OnboardingPage() {
 
     return (
         <main className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50/30 to-gray-100 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-            <div className="max-w-3xl w-full bg-white rounded-3xl shadow-xl border border-gray-200/80 p-6 sm:p-10 transition-all">
+            <form
+                onSubmit={(e) => { e.preventDefault(); handleContinue(); }}
+                className="max-w-3xl w-full bg-white rounded-3xl shadow-xl border border-gray-200/80 p-6 sm:p-10 transition-all"
+            >
                 <div className="text-center mb-8">
                     <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
                         {isAr ? 'مرحباً بك في InnoAccess' : 'Welcome to InnoAccess'}
@@ -119,48 +122,63 @@ export default function OnboardingPage() {
                     </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+                <fieldset className="mb-8" disabled={isLoading}>
+                    <legend className="sr-only">
+                        {isAr ? 'اختر دورك في المنصة' : 'Choose your role on the platform'}
+                    </legend>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {ROLES.map((role) => {
                         const isSelected = selectedRole === role.id;
+                        // Native radio: Tab into the group, arrow keys move + select,
+                        // Space selects, screen readers announce "radio, n of 4, checked".
                         return (
-                            <div
+                            <label
                                 key={role.id}
-                                onClick={() => !isLoading && setSelectedRole(role.id)}
-                                className={`cursor-pointer rounded-2xl p-6 border-2 transition-all duration-200 flex flex-col justify-between ${
+                                className={`cursor-pointer rounded-2xl p-6 border-2 transition-all duration-200 flex flex-col justify-between has-[:focus-visible]:outline has-[:focus-visible]:outline-4 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-700 ${
                                     isSelected
                                         ? 'border-blue-600 bg-blue-50/60 shadow-md ring-2 ring-blue-600/20'
                                         : 'border-gray-200 hover:border-blue-300 hover:bg-gray-50/60'
                                 }`}
                             >
+                                <input
+                                    type="radio"
+                                    name="role"
+                                    value={role.id}
+                                    checked={isSelected}
+                                    onChange={() => setSelectedRole(role.id)}
+                                    aria-labelledby={`role-title-${role.id}`}
+                                    aria-describedby={`role-desc-${role.id}`}
+                                    className="sr-only"
+                                />
                                 <div className="flex items-start justify-between">
-                                    <div className="p-3 rounded-xl bg-white shadow-sm border border-gray-100">
+                                    <div className="p-3 rounded-xl bg-white shadow-sm border border-gray-100" aria-hidden="true">
                                         {role.icon}
                                     </div>
                                     {isSelected && (
-                                        <CheckCircle2 className="w-6 h-6 text-blue-600" />
+                                        <CheckCircle2 className="w-6 h-6 text-blue-600" aria-hidden="true" />
                                     )}
                                 </div>
                                 <div className="mt-4">
-                                    <h3 className="text-lg font-bold text-gray-900">
+                                    <span id={`role-title-${role.id}`} className="block text-lg font-bold text-gray-900">
                                         {isAr ? role.titleAr : role.titleEn}
-                                    </h3>
-                                    <p className="mt-1 text-sm text-gray-600 leading-relaxed">
+                                    </span>
+                                    <span id={`role-desc-${role.id}`} className="block mt-1 text-sm text-gray-600 leading-relaxed">
                                         {isAr ? role.descAr : role.descEn}
-                                    </p>
+                                    </span>
                                 </div>
-                            </div>
+                            </label>
                         );
                     })}
-                </div>
+                    </div>
+                </fieldset>
 
                 <div className="flex justify-center">
                     <button
-                        type="button"
-                        onClick={handleContinue}
+                        type="submit"
                         disabled={!selectedRole || isLoading}
                         className="w-full sm:w-auto min-w-[220px] px-8 py-4 rounded-xl font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2"
                     >
-                        {isLoading && <Loader2 className="w-5 h-5 animate-spin" />}
+                        {isLoading && <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />}
                         {isLoading
                             ? isAr
                                 ? 'جاري الحفظ...'
@@ -170,7 +188,7 @@ export default function OnboardingPage() {
                             : 'Continue'}
                     </button>
                 </div>
-            </div>
+            </form>
         </main>
     );
 }

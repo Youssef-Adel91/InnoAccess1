@@ -82,8 +82,14 @@ export default function CoursePlayerPage() {
                 }
             }
 
-            // TODO: Check if enrolled
-            setIsEnrolled(true); // For now, assume enrolled if they got here
+            // The API only returns lesson sources to enrolled students, the
+            // owner and admins; everyone else goes back to the course page
+            // (where a pending payment is shown, or the buy button).
+            if (!result.data?.hasFullAccess) {
+                router.replace(`/courses/${courseId}`);
+                return;
+            }
+            setIsEnrolled(true);
         } catch (err: any) {
             setError(err.message);
         } finally {
