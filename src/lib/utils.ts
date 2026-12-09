@@ -9,14 +9,17 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
- * Format currency in EGP
+ * Format a price stored in piastres (1 EGP = 100) as Egyptian pounds.
+ * Every price in the product goes through this so the course page,
+ * catalogue, checkout and dashboards always agree.
  */
-export function formatCurrency(amountInCents: number): string {
-    const amount = amountInCents / 100;
-    return new Intl.NumberFormat('ar-EG', {
+export function formatCurrency(amountInPiastres: number, locale: string = 'ar'): string {
+    return new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-EG', {
         style: 'currency',
         currency: 'EGP',
-    }).format(amount);
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+    }).format(amountInPiastres / 100);
 }
 
 /**

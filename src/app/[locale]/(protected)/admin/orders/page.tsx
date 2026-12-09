@@ -1,11 +1,12 @@
 'use client';
 
+import { formatCurrency } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
 import { useRouter } from '@/i18n/navigation';
 import { CheckCircle, XCircle, Eye, Loader2, DollarSign } from 'lucide-react';
 import { approveManualPayment, rejectManualPayment } from '@/app/actions/payment';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 
 interface Order {
     _id: string;
@@ -27,6 +28,7 @@ interface Order {
 }
 
 export default function AdminOrdersPage() {
+    const locale = useLocale();
     const { user, isLoaded } = useUser();
     const router = useRouter();
     const t = useTranslations('Admin.orders');
@@ -201,7 +203,7 @@ export default function AdminOrdersPage() {
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">
                                             <div className="text-sm font-semibold text-gray-900">
-                                                {(order.amount / 100).toFixed(2)} {order.currency}
+                                                {formatCurrency(order.amount, locale)}
                                             </div>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">

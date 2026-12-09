@@ -1,10 +1,11 @@
 'use client';
 
+import { formatCurrency } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser } from '@clerk/nextjs';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 import { ArrowLeft, BookOpen, Clock, Users, Star, Video, Lock, PlayCircle, Calendar, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { enrollInCourse, checkEnrollment } from '@/app/actions/enrollment';
@@ -59,6 +60,7 @@ interface VideoLesson {
 }
 
 export default function CourseDetailPage() {
+    const locale = useLocale();
     const params = useParams();
     const router = useRouter();
     const { isSignedIn, user } = useUser();
@@ -326,11 +328,11 @@ export default function CourseDetailPage() {
                                         <div>
                                             {course.originalPrice && course.originalPrice > course.price && (
                                                 <p className="text-xl font-medium text-gray-400 line-through mb-1">
-                                                    ${(course.originalPrice / 100).toFixed(2)}
+                                                    {formatCurrency(course.originalPrice, locale)}
                                                 </p>
                                             )}
                                             <p className="text-3xl font-bold text-gray-900">
-                                                ${(course.price / 100).toFixed(2)}
+                                                {formatCurrency(course.price, locale)}
                                             </p>
                                             <p className="text-sm text-gray-600">One-time payment</p>
                                         </div>

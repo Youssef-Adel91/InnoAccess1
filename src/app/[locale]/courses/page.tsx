@@ -1,10 +1,11 @@
 'use client';
 
+import { formatCurrency } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import { Link } from '@/i18n/navigation';
 import { GraduationCap, Clock, Users, Star, BookOpen, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 
 interface Course {
     _id: string;
@@ -31,11 +32,9 @@ interface Course {
     };
 }
 
-function formatPrice(cents: number): string {
-    return `${(cents / 100).toFixed(0)} EGP`;
-}
 
 export default function CoursesPage() {
+    const locale = useLocale();
     const t = useTranslations('Courses');
     const [courses, setCourses] = useState<Course[]>([]);
     const [categories, setCategories] = useState<any[]>([]);
@@ -215,17 +214,17 @@ export default function CoursesPage() {
                                             </span>
                                         );
                                     })() : null}
-                                    <span className="absolute top-3 right-3 bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-semibold flex items-center gap-2">
+                                    <span className="absolute top-3 end-3 bg-blue-700 text-white px-3 py-1 rounded-full text-sm font-semibold flex items-center gap-2">
                                         {course.isFree ? (
                                             <span>{t('free')}</span>
                                         ) : (
                                             <>
                                                 {course.originalPrice && course.originalPrice > course.price && (
-                                                    <span className="line-through text-blue-200 text-xs">
-                                                        {formatPrice(course.originalPrice)}
+                                                    <span className="line-through text-white text-xs opacity-100">
+                                                        {formatCurrency(course.originalPrice, locale)}
                                                     </span>
                                                 )}
-                                                <span>{formatPrice(course.price)}</span>
+                                                <span>{formatCurrency(course.price, locale)}</span>
                                             </>
                                         )}
                                     </span>

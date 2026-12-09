@@ -216,7 +216,7 @@ export default function TrainerDashboardPage() {
                                             <div className="text-left">
                                                 <p className="text-sm text-gray-500">السعر</p>
                                                 <p className="text-lg font-bold text-gray-900">
-                                                    {course.isFree ? 'مجاني' : formatEGP(course.price || 0)}
+                                                    {course.isFree ? 'مجاني' : formatEGP((course.price || 0) / 100)}
                                                 </p>
                                             </div>
                                             <Link

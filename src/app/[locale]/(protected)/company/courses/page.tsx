@@ -1,5 +1,7 @@
 'use client';
 
+import { useLocale } from 'next-intl';
+import { formatCurrency } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
@@ -25,6 +27,7 @@ interface Course {
 }
 
 export default function CompanyCoursesDashboard() {
+    const locale = useLocale();
     const { user, isLoaded, isSignedIn } = useUser();
     const router = useRouter();
     const [courses, setCourses] = useState<Course[]>([]);
@@ -185,7 +188,7 @@ export default function CompanyCoursesDashboard() {
                                     <div className="flex items-center justify-between text-sm text-gray-500 mb-4">
                                         <span>{course.enrollmentCount} enrolled</span>
                                         <span className="font-semibold text-gray-800">
-                                            {course.isFree ? 'Free' : `$${(course.price / 100).toFixed(2)}`}
+                                            {course.isFree ? 'Free' : formatCurrency(course.price, locale)}
                                         </span>
                                     </div>
                                     <div className="space-y-2">

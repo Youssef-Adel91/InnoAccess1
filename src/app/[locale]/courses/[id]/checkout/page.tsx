@@ -1,5 +1,7 @@
 'use client';
 
+import { useLocale } from 'next-intl';
+import { formatCurrency } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser } from '@clerk/nextjs';
@@ -21,6 +23,7 @@ interface Course {
 type PaymentTab = 'paymob' | 'manual';
 
 export default function CheckoutPage() {
+    const locale = useLocale();
     const params = useParams();
     const router = useRouter();
     const { user, isSignedIn, isLoaded } = useUser();
@@ -265,7 +268,7 @@ export default function CheckoutPage() {
                         <div className="flex-1">
                             <h1 className="text-2xl font-bold text-gray-900 mb-2">{course.title}</h1>
                             <p className="text-3xl font-bold text-blue-600">
-                                {(course.price / 100).toFixed(2)} EGP
+                                {formatCurrency(course.price, locale)}
                             </p>
                         </div>
                     </div>
@@ -366,7 +369,7 @@ export default function CheckoutPage() {
                                             Processing...
                                         </>
                                     ) : (
-                                        `Pay ${(course.price / 100).toFixed(2)} EGP`
+                                        `Pay ${formatCurrency(course.price, locale)}`
                                     )}
                                 </button>
                             </div>
@@ -378,7 +381,7 @@ export default function CheckoutPage() {
                                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
                                     <h4 className="font-semibold text-blue-900 mb-2">Payment Instructions:</h4>
                                     <ol className="list-decimal list-inside space-y-1 text-blue-800 text-sm">
-                                        <li>Transfer <strong>{(course.price / 100).toFixed(2)} EGP</strong> to:</li>
+                                        <li>Transfer <strong>{formatCurrency(course.price, locale)}</strong> to:</li>
                                         <li className="ml-6">
                                             Phone: <strong className="font-mono text-lg">{INSTAPAY_PHONE_NUMBER}</strong>
                                         </li>

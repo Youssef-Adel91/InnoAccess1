@@ -1,5 +1,6 @@
 'use client';
 
+import { formatCurrency } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { useUser } from '@clerk/nextjs';
 import { useRouter, useParams } from 'next/navigation';
@@ -367,7 +368,7 @@ export default function ManageCoursePage() {
                                     {course.categoryId.name}
                                 </span>
                                 <span className="font-semibold text-gray-900">
-                                    {course.isFree ? 'Free Course' : `$${(course.price / 100).toFixed(2)}`}
+                                    {course.isFree ? 'Free Course' : formatCurrency(course.price, locale)}
                                 </span>
                                 {/* 4-state status badge — driven by the canonical status enum */}
                                 {getCoursStatusBadge(course.status ?? (course.isPublished ? 'PUBLISHED' : 'DRAFT'))}
