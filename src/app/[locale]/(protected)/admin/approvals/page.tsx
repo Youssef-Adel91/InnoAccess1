@@ -4,27 +4,9 @@ import { useEffect, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
 import { useRouter } from '@/i18n/navigation';
 import { VideoApprovalCard } from '@/components/admin/VideoApprovalCard';
+import type { QueueLesson } from '@/lib/lessonQueue';
 
-interface PendingVideo {
-    courseId: string;
-    courseTitle: string;
-    moduleIndex: number;
-    moduleTitle: string;
-    videoIndex: number;
-    videoId: string;
-    videoType?: string;
-    bunnyVideoId?: string;
-    url?: string;
-    youtubeUrl?: string;
-    title: string;
-    duration: number;
-    transcript: string;
-    uploadedBy: string;
-    uploadedAt: Date;
-    trainerId: string;
-    trainerName: string;
-    trainerEmail: string;
-}
+type PendingVideo = QueueLesson;
 
 export default function AdminApprovalsPage() {
     const { user, isLoaded } = useUser();
@@ -211,7 +193,7 @@ export default function AdminApprovalsPage() {
                     <div>
                         {filteredVideos.map((video) => (
                             <VideoApprovalCard
-                                key={`${video.courseId}-${video.moduleIndex}-${video.videoIndex}`}
+                                key={video.videoId}
                                 video={video}
                                 bunnyLibraryId={bunnyLibraryId}
                                 onStatusUpdate={fetchPendingVideos}

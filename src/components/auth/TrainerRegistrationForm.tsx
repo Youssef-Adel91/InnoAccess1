@@ -9,6 +9,8 @@ interface TrainerRegistrationFormProps {
     data: {
         bio: string;
         specialization: string;
+        courseTitle: string;
+        sampleVideoUrl: string;
         linkedInUrl: string;
         websiteUrl: string;
         cvFile: File | null;
@@ -198,6 +200,48 @@ export default function TrainerRegistrationForm({
                         {errors.specialization}
                     </p>
                 )}
+            </div>
+
+            {/* ── Course title ─────────────────────────────────────────────── */}
+            <div>
+                <label htmlFor="trainer-course-title" className="block text-sm font-medium text-gray-700 mb-2">
+                    Title of the course you want to teach
+                    <span aria-hidden="true"> *</span>
+                    <span className="sr-only"> (required)</span>
+                </label>
+                <input
+                    id="trainer-course-title"
+                    type="text"
+                    value={data.courseTitle}
+                    onChange={(e) => onChange('courseTitle', e.target.value)}
+                    required
+                    aria-required="true"
+                    maxLength={200}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent focus-visible:outline-none"
+                />
+            </div>
+
+            {/* ── Sample video ─────────────────────────────────────────────── */}
+            <div>
+                <label htmlFor="trainer-sample-video" className="block text-sm font-medium text-gray-700 mb-2">
+                    Sample video link
+                    <span aria-hidden="true"> *</span>
+                    <span className="sr-only"> (required)</span>
+                </label>
+                <input
+                    id="trainer-sample-video"
+                    type="url"
+                    value={data.sampleVideoUrl}
+                    onChange={(e) => onChange('sampleVideoUrl', e.target.value)}
+                    required
+                    aria-required="true"
+                    aria-describedby="trainer-sample-video-hint"
+                    placeholder="https://"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent focus-visible:outline-none"
+                />
+                <p id="trainer-sample-video-hint" className="mt-1 text-xs text-gray-500">
+                    A short clip of you teaching (YouTube, Google Drive or similar).
+                </p>
             </div>
 
             {/* ── LinkedIn URL ─────────────────────────────────────────────── */}

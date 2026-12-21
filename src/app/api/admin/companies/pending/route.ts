@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole } from '@/lib/viewer';
-import { ADMIN_ONLY } from '@/lib/roles';
+import { requirePermission } from '@/lib/viewer';
 import { connectDB } from '@/lib/db';
 import User, { UserRole } from '@/models/User';
 
@@ -10,7 +9,7 @@ import User, { UserRole } from '@/models/User';
  */
 export async function GET(request: NextRequest) {
     try {
-        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        const { viewer, errorResponse } = await requirePermission('platform.manage');
         if (errorResponse) return errorResponse;
 
         await connectDB();

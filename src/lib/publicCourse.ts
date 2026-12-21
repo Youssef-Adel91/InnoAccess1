@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
+import { PUBLISHED_STATUS_VALUES } from '@/lib/lessonStatus';
 import { clerkClient } from '@clerk/nextjs/server';
-import { CourseStatus, VideoStatus } from '@/models/Course';
+import { CourseStatus } from '@/models/Course';
 import User from '@/models/User';
 
 /**
@@ -40,7 +41,7 @@ const approvedLessons = (modulePath: string) => ({
     $filter: {
         input: { $ifNull: [`${modulePath}.videos`, []] },
         as: 'v',
-        cond: { $eq: ['$$v.status', VideoStatus.APPROVED] },
+        cond: { $in: ['$$v.status', [...PUBLISHED_STATUS_VALUES]] },
     },
 });
 

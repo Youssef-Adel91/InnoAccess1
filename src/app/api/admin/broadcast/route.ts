@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole } from '@/lib/viewer';
-import { ADMIN_ONLY } from '@/lib/roles';
+import { requirePermission } from '@/lib/viewer';
 import { connectDB } from '@/lib/db';
 import { sendEmail } from '@/lib/mail';
 import User from '@/models/User';
@@ -11,7 +10,7 @@ import User from '@/models/User';
  */
 export async function POST(request: NextRequest) {
     try {
-        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        const { viewer, errorResponse } = await requirePermission('platform.manage');
         if (errorResponse) return errorResponse;
 
         const body = await request.json();

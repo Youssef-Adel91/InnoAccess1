@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import * as tus from 'tus-js-client';
 import { generateBunnyUploadSignature, saveLessonVideo } from '@/app/actions/bunnyUpload';
+import { editLessonDetails, resubmitPlatformVideo } from '@/app/actions/lessonPipeline';
 
 interface VideoUploaderProps {
     courseId: string;
@@ -10,9 +11,11 @@ interface VideoUploaderProps {
     onUploadComplete?: () => void;
     onSuccess?: (data: any) => void;
     isFreePreview?: boolean;
+    /** Replace the video of an existing lesson (it goes back to review) instead of adding one. */
+    replaceLesson?: { videoId: string; title: string; transcript: string };
 }
 
-export function VideoUploader({ courseId, moduleIndex, onUploadComplete, onSuccess, isFreePreview = false }: VideoUploaderProps) {
+export function VideoUploader({ courseId, moduleIndex, onUploadComplete, onSuccess, isFreePreview = false, replaceLesson }: VideoUploaderProps) {
     const [file, setFile] = useState<File | null>(null);
     const [uploading, setUploading] = useState(false);
     const [progress, setProgress] = useState(0);
@@ -20,8 +23,8 @@ export function VideoUploader({ courseId, moduleIndex, onUploadComplete, onSucce
     const [success, setSuccess] = useState(false);
 
     // Form fields
-    const [title, setTitle] = useState('');
-    const [transcript, setTranscript] = useState('');
+    const [title, setTitle] = useState(replaceLesson?.title ?? '');
+    const [transcript, setTranscript] = useState(replaceLesson?.transcript ?? '');
     const [duration, setDuration] = useState(0);
     const [order, setOrder] = useState(1);
 
@@ -138,18 +141,26 @@ export function VideoUploader({ courseId, moduleIndex, onUploadComplete, onSucce
 
             // Step 3: Save video metadata to database
             console.log('💾 Saving video metadata...');
-            const saveResult = await saveLessonVideo({
-                courseId,
-                moduleIndex,
-                videoData: {
-                    title,
-                    bunnyVideoId: videoId,
-                    transcript,
-                    duration,
-                    order,
-                    isFreePreview,
-                },
-            });
+            const saveResult = replaceLesson
+                ? await (async () => {
+                      const r = await resubmitPlatformVideo({ courseId, videoId: replaceLesson.videoId, bunnyVideoId: videoId });
+                      if (r.success && (title !== replaceLesson.title || transcript !== replaceLesson.transcript)) {
+                          await editLessonDetails({ courseId, videoId: replaceLesson.videoId, title, transcript });
+                      }
+                      return r;
+                  })()
+                : await saveLessonVideo({
+                      courseId,
+                      moduleIndex,
+                      videoData: {
+                          title,
+                          bunnyVideoId: videoId,
+                          transcript,
+                          duration,
+                          order,
+                          isFreePreview,
+                      },
+                  });
 
             if (!saveResult.success) {
                 throw new Error(saveResult.error?.message || 'Failed to save video metadata');

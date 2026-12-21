@@ -6,6 +6,7 @@ import { useRouter, Link } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import { Users, Briefcase, GraduationCap, Building2, CheckCircle, XCircle, Eye, X, Mail, Banknote, TrendingUp, BarChart3, FileText, ClipboardList, AlertTriangle, BookOpen, Handshake, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { useAdminPermissions } from '@/components/admin/AdminPermissions';
 
 interface Stats {
     users: {
@@ -111,6 +112,8 @@ interface VolunteerPagination {
 
 export default function AdminDashboardPage() {
     const t = useTranslations('AdminDashboard');
+    const can = useAdminPermissions();
+    const canManage = can('platform.manage');
     const { user, isLoaded } = useUser();
     const router = useRouter();
     const [stats, setStats] = useState<Stats | null>(null);
@@ -136,10 +139,12 @@ export default function AdminDashboardPage() {
 
     const fetchData = useCallback(async () => {
         try {
+            // Only call what this admin role may read; the routes check again on the server.
+            const skip = Promise.resolve({ json: async () => ({ success: false }) } as Response);
             const [statsRes, companiesRes, analyticsRes, pendingCoursesRes] = await Promise.all([
                 fetch('/api/admin/stats'),
-                fetch('/api/admin/companies/pending'),
-                fetch('/api/admin/analytics'),
+                canManage ? fetch('/api/admin/companies/pending') : skip,
+                canManage ? fetch('/api/admin/analytics') : skip,
                 fetch('/api/admin/pending-courses-count'),
             ]);
 
@@ -158,7 +163,7 @@ export default function AdminDashboardPage() {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [canManage]);
 
     useEffect(() => {
         if (!isLoaded || !user) return;
@@ -281,6 +286,7 @@ export default function AdminDashboardPage() {
                         <BarChart3 className="h-4 w-4" aria-hidden="true" />
                         Overview
                     </button>
+                    {canManage && (
                     <button
                         id="tab-volunteers"
                         role="tab"
@@ -301,6 +307,7 @@ export default function AdminDashboardPage() {
                             </span>
                         )}
                     </button>
+                    )}
                 </div>
 
                 {/* ════════════════════════════════════════════════════════════ */}
@@ -314,7 +321,7 @@ export default function AdminDashboardPage() {
                 >
 
                 {/* ── Pending Course Approvals Alert Banner ──────────────────── */}
-                {pendingCoursesCount > 0 && (
+                {pendingCoursesCount > 0 && can('courses.review') && (
                     <Link
                         href="/admin/course-approvals"
                         className="group mb-8 flex items-center justify-between gap-4 rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 shadow-sm hover:border-amber-400 hover:bg-amber-100 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
@@ -597,6 +604,7 @@ export default function AdminDashboardPage() {
                 )}
 
                 {/* Pending Approvals */}
+                {canManage && (
                 <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                     <h2 className="text-xl font-semibold text-gray-900 mb-4">
                         Pending Company Approvals
@@ -673,9 +681,11 @@ export default function AdminDashboardPage() {
                         </div>
                     )}
                 </div>
+                )}
 
                 {/* Quick Links */}
                 <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    {canManage && (
                     <Link
                         href="/admin/orders"
                         className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
@@ -684,6 +694,7 @@ export default function AdminDashboardPage() {
                         <h3 className="text-lg font-semibold text-gray-900">Payment Orders</h3>
                         <p className="mt-1 text-sm text-gray-600">Review manual payments</p>
                     </Link>
+                    )}
 
                     <Link
                         href="/jobs"
@@ -712,6 +723,7 @@ export default function AdminDashboardPage() {
                         <p className="mt-1 text-sm text-gray-600">View your notifications</p>
                     </Link>
 
+                    {canManage && (
                     <Link
                         href="/admin/broadcast"
                         className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
@@ -720,7 +732,9 @@ export default function AdminDashboardPage() {
                         <h3 className="text-lg font-semibold text-gray-900">Broadcast Email</h3>
                         <p className="mt-1 text-sm text-gray-600">Send email to all users</p>
                     </Link>
+                    )}
 
+                    {canManage && (
                     <Link
                         href="/admin/payouts"
                         className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
@@ -729,7 +743,9 @@ export default function AdminDashboardPage() {
                         <h3 className="text-lg font-semibold text-gray-900">Affiliate Payouts</h3>
                         <p className="mt-1 text-sm text-gray-600">Review volunteer withdrawals</p>
                     </Link>
+                    )}
 
+                    {can('trainers.read') && (
                     <Link
                         href="/admin/trainers"
                         className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
@@ -738,7 +754,9 @@ export default function AdminDashboardPage() {
                         <h3 className="text-lg font-semibold text-gray-900">Trainer Roster</h3>
                         <p className="mt-1 text-sm text-gray-600">Review trainer applications</p>
                     </Link>
+                    )}
 
+                    {can('courses.read') && (
                     <Link
                         href="/admin/courses"
                         className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
@@ -747,8 +765,10 @@ export default function AdminDashboardPage() {
                         <h3 className="text-lg font-semibold text-gray-900">Course Intelligence</h3>
                         <p className="mt-1 text-sm text-gray-600">Enrollments &amp; revenue data</p>
                     </Link>
+                    )}
 
                     {/* Course Approvals — prominent card with live pending badge */}
+                    {can('courses.review') && (
                     <Link
                         href="/admin/course-approvals"
                         className="relative bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md hover:border-amber-300 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
@@ -766,6 +786,23 @@ export default function AdminDashboardPage() {
                         <h3 className="text-lg font-semibold text-gray-900">Course Approvals</h3>
                         <p className="mt-1 text-sm text-gray-600">موافقات الكورسات — Review &amp; publish trainer courses</p>
                     </Link>
+                    )}
+
+                    {can('trainer_apps.read') && (
+                        <AdminQuickLink href="/admin/trainers/requests" title="Trainer applications" text="Accept, reject or ask applicants for more" />
+                    )}
+                    {can('lessons.review') && (
+                        <AdminQuickLink href="/admin/approvals" title="Lesson review" text="Lessons waiting to be published" />
+                    )}
+                    {can('lessons.youtube_upload') && (
+                        <AdminQuickLink href="/admin/video-queue" title="YouTube video queue" text="Edit, upload and send links to trainers" />
+                    )}
+                    {(can('audit.read_lessons') || can('audit.read_applications')) && (
+                        <AdminQuickLink href="/admin/audit" title="Approval trail" text="Every status change, who made it and why" />
+                    )}
+                    {can('users.read') && (
+                        <AdminQuickLink href="/admin/support" title="Support lookup" text="Users, enrollments and orders, read-only" />
+                    )}
                 </div>
                 </div>{/* end tabpanel-overview */}
 
@@ -1099,5 +1136,18 @@ export default function AdminDashboardPage() {
                 )}
             </div>
         </main>
+    );
+}
+
+function AdminQuickLink({ href, title, text }: { href: string; title: string; text: string }) {
+    return (
+        <Link
+            href={href}
+            className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+        >
+            <ClipboardList className="h-8 w-8 text-blue-600 mb-3" aria-hidden="true" />
+            <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
+            <p className="mt-1 text-sm text-gray-600">{text}</p>
+        </Link>
     );
 }

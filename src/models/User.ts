@@ -9,6 +9,10 @@ export enum UserRole {
     TRAINER = 'trainer',
     ADMIN = 'admin',
     VOLUNTEER = 'volunteer',
+    // Mirrors of the narrower admin roles (display and reporting only; Clerk decides access).
+    CONTENT_ADMIN = 'content_admin',
+    TRAINER_ADMIN = 'trainer_admin',
+    SUPPORT_ADMIN = 'support_admin',
 }
 
 /**

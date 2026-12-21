@@ -2,6 +2,7 @@ import { clerkClient, currentUser } from '@clerk/nextjs/server';
 import { connectDB } from '@/lib/db';
 import User from '@/models/User';
 import type { Role } from '@/lib/roles';
+import { permissionsForRole } from '@/lib/permissions';
 
 /** Mongo User.role vocabulary (UserRole enum) for each Clerk role. */
 const MONGO_MIRROR: Record<Role, string> = {
@@ -11,12 +12,16 @@ const MONGO_MIRROR: Record<Role, string> = {
     company: 'company',
     volunteer: 'volunteer',
     admin: 'admin',
+    content_admin: 'content_admin',
+    trainer_admin: 'trainer_admin',
+    support_admin: 'support_admin',
 };
 
 /**
  * The ONLY place that changes a user's role.
  *
- * 1. Clerk publicMetadata.role is written first. It is the source of truth; if
+ * 1. Clerk publicMetadata.role is written first, together with
+ *    publicMetadata.permissions from the matrix in lib/permissions. It is the source of truth; if
  *    this throws, nothing else changes and the caller sees the failure.
  * 2. Mongo User.role is then updated as a derived mirror (for admin lists and
  *    reporting). A mirror failure is logged and never rolls back Clerk, and no
@@ -24,7 +29,9 @@ const MONGO_MIRROR: Record<Role, string> = {
  */
 export async function writeRole(clerkUserId: string, role: Role): Promise<void> {
     const client = await clerkClient();
-    await client.users.updateUserMetadata(clerkUserId, { publicMetadata: { role } });
+    await client.users.updateUserMetadata(clerkUserId, {
+        publicMetadata: { role, permissions: permissionsForRole(role) },
+    });
 
     try {
         const clerkUser = await client.users.getUser(clerkUserId);

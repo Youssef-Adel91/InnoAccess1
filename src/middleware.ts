@@ -3,6 +3,7 @@ import createMiddleware from 'next-intl/middleware';
 import { NextRequest, NextResponse } from 'next/server';
 import { routing } from './i18n/routing';
 import { normalizeRole, roleHomePath } from './lib/roles';
+import { isAdminRole } from './lib/permissions';
 
 const intlMiddleware = createMiddleware(routing);
 
@@ -121,7 +122,8 @@ export default clerkMiddleware(async (auth, req: NextRequest) => {
     if (userId && userRole) {
         const homeForRole = roleHomePath(userRole, locale);
 
-        if (path.startsWith(`/${locale}/admin`) && userRole !== 'admin') {
+        // Any admin-area role passes this first gate; each admin page checks its own permission.
+        if (path.startsWith(`/${locale}/admin`) && !isAdminRole(userRole)) {
             return attachRefCookie(NextResponse.redirect(new URL(homeForRole, req.url)));
         }
         if (

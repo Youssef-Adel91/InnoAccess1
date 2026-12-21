@@ -11,7 +11,9 @@
     "clear:db": "tsx scripts/clear-db.ts",
     "migrate:verification": "tsx scripts/add-verification-fields.ts",
     "test:unit": "playwright test -c playwright.unit.config.ts",
-    "test:matrix": "tsx scripts/rbac-matrix.ts"
+    "test:matrix": "tsx scripts/rbac-matrix.ts",
+    "account:create": "tsx scripts/create-account.ts",
+    "migrate:pipeline": "tsx scripts/migrate-pipeline-statuses.ts"
   },
   "dependencies": {
     "@clerk/localizations": "^4.29.2",

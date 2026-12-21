@@ -1,8 +1,10 @@
 import { createHash } from 'crypto';
+import { isLessonPublished } from '@/lib/lessonStatus';
+import { parseYoutubeVideoId } from '@/lib/videoLinks';
 import { NextRequest, NextResponse } from 'next/server';
 import { Types } from 'mongoose';
 import { connectDB } from '@/lib/db';
-import Course, { VideoStatus } from '@/models/Course';
+import Course from '@/models/Course';
 import User from '@/models/User';
 import { hasActiveEnrollment } from '@/lib/courseAccess';
 import { getViewer } from '@/lib/viewer';
@@ -50,7 +52,8 @@ export async function GET(
                     'modules._id modules.title modules.order ' +
                     'modules.videos._id modules.videos.title modules.videos.order modules.videos.duration ' +
                     'modules.videos.isFreePreview modules.videos.status modules.videos.videoType ' +
-                    'modules.videos.bunnyVideoId modules.videos.youtubeUrl modules.videos.url modules.videos.transcript'
+                    'modules.videos.bunnyVideoId modules.videos.youtubeUrl modules.videos.url modules.videos.transcript ' +
+                    'modules.videos.youtubeVideoId'
             )
             .lean()) as any;
 
@@ -100,7 +103,8 @@ export async function GET(
             title: m.title,
             order: m.order,
             videos: (m.videos || [])
-                .filter((v: any) => v.status === VideoStatus.APPROVED)
+                // Only published lessons, on both submission paths; anything else renders nothing.
+                .filter((v: any) => isLessonPublished(v))
                 .map((v: any) => {
                     const isYoutube = v.videoType === 'youtube';
                     return {
@@ -111,6 +115,7 @@ export async function GET(
                         isFreePreview: v.isFreePreview,
                         videoType: isYoutube ? 'youtube' : 'upload',
                         youtubeUrl: isYoutube ? v.youtubeUrl || v.url || null : null,
+                        youtubeVideoId: isYoutube ? v.youtubeVideoId || parseYoutubeVideoId(v.youtubeUrl || v.url || '') : null,
                         embedUrl: isYoutube ? null : embedUrlFor(v.bunnyVideoId),
                         transcript: v.transcript,
                     };

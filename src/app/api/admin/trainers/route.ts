@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole } from '@/lib/viewer';
-import { ADMIN_ONLY } from '@/lib/roles';
+import { requirePermission } from '@/lib/viewer';
 import { connectDB } from '@/lib/db';
 import TrainerProfile from '@/models/TrainerProfile';
 
@@ -22,7 +21,7 @@ import TrainerProfile from '@/models/TrainerProfile';
  */
 export async function GET(req: NextRequest) {
     try {
-        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        const { viewer, errorResponse } = await requirePermission('trainers.read');
         if (errorResponse) return errorResponse;
 
         await connectDB();
@@ -34,10 +33,16 @@ export async function GET(req: NextRequest) {
         const skip  = (page - 1) * limit;
 
         // Validate status filter against known enum values
-        const validStatuses = ['pending', 'approved', 'rejected'];
+        // This route keeps its old pending / approved / rejected vocabulary; the stored
+        // application states (new, in_review, needs_info, accepted, ...) map onto it.
+        const BUCKETS: Record<string, string[]> = {
+            pending: ['pending', 'new', 'in_review', 'needs_info'],
+            approved: ['approved', 'accepted'],
+            rejected: ['rejected'],
+        };
         const matchStage: Record<string, unknown> = {};
-        if (statusFilter && validStatuses.includes(statusFilter)) {
-            matchStage.status = statusFilter;
+        if (statusFilter && BUCKETS[statusFilter]) {
+            matchStage.status = { $in: BUCKETS[statusFilter] };
         }
 
         // ── Aggregation: TrainerProfile → User (left join on userId) ─────────
@@ -78,7 +83,15 @@ export async function GET(req: NextRequest) {
                     $project: {
                         _id:            1,
                         userId:         1,
-                        status:         1,
+                        status: {
+                            $switch: {
+                                branches: [
+                                    { case: { $in: ['$status', ['approved', 'accepted']] }, then: 'approved' },
+                                    { case: { $eq: ['$status', 'rejected'] }, then: 'rejected' },
+                                ],
+                                default: 'pending',
+                            },
+                        },
                         specialization: 1,
                         bio:            1,
                         cvUrl:          1,
@@ -118,8 +131,8 @@ export async function GET(req: NextRequest) {
                 },
                 counts: {
                     all:      total,
-                    pending:  counts.pending  ?? 0,
-                    approved: counts.approved ?? 0,
+                    pending:  BUCKETS.pending.reduce((n, k) => n + (counts[k] ?? 0), 0),
+                    approved: BUCKETS.approved.reduce((n, k) => n + (counts[k] ?? 0), 0),
                     rejected: counts.rejected ?? 0,
                 },
             },

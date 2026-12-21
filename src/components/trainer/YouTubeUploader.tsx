@@ -230,7 +230,7 @@ export function YouTubeUploader({
                 >
                     <CheckCircle className="h-5 w-5 text-green-600" aria-hidden="true" />
                     <p className="text-sm text-green-800 font-medium">
-                        ✅ YouTube lesson added successfully!
+                        Lesson sent for review. Students see it once an admin approves it.
                     </p>
                 </div>
             )}

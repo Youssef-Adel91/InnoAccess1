@@ -5,7 +5,7 @@ import { TRAINER_OR_COMPANY_ROLES } from '@/lib/roles';
 
 async function verifyTrainerAccess() {
     const viewer = await assertRole(TRAINER_OR_COMPANY_ROLES, 'Unauthorized - insufficient permissions to manage courses');
-    return { userId: viewer.userId };
+    return { userId: viewer.userId, viewer };
 }
 
 import { connectDB } from '@/lib/db';
@@ -13,6 +13,8 @@ import Course, { CourseStatus, getPublishBlocker } from '@/models/Course';
 import { CourseType } from '@/types/course';
 import Category from '@/models/Category';
 import { Types } from 'mongoose';
+import { parseYoutubeVideoId, youtubeWatchUrl } from '@/lib/videoLinks';
+import { recordTransition } from '@/lib/audit';
 
 /**
  * Create a new course
@@ -560,19 +562,15 @@ export async function saveYouTubeLesson(data: {
     };
 }) {
     try {
-        const { userId } = await verifyTrainerAccess();
+        const { userId, viewer } = await verifyTrainerAccess();
 
         await connectDB();
 
-        // Validate YouTube URL using regex
-        const youtubeRegex = /^(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
-        const match = data.videoData.youtubeUrl.match(youtubeRegex);
-
-        if (!match) {
+        // Validate the YouTube URL on the server and keep only the video id.
+        const videoId = parseYoutubeVideoId(data.videoData.youtubeUrl);
+        if (!videoId) {
             throw new Error('Invalid YouTube URL. Please enter a valid YouTube video link.');
         }
-
-        const videoId = match[1];
 
         // Find course and verify ownership
         const course = await Course.findById(data.courseId);
@@ -594,22 +592,38 @@ export async function saveYouTubeLesson(data: {
         if (!data.videoData.transcript) throw new Error('Transcript is required for accessibility');
 
         // Build the video object with YouTube type
+        // Path A with the trainer's own YouTube video: reviewed like any other lesson.
         const newVideo = {
+            _id: new Types.ObjectId(),
             title: data.videoData.title,
             videoType: 'youtube', // VideoType.YOUTUBE
             bunnyVideoId: '',     // Not applicable for YouTube videos
-            youtubeUrl: data.videoData.youtubeUrl,
+            youtubeUrl: youtubeWatchUrl(videoId),
+            youtubeVideoId: videoId,
             transcript: data.videoData.transcript,
             duration: 0,          // YouTube video duration not available without YouTube API
             order: data.videoData.order,
-            status: 'approved',   // YouTube videos auto-approved (no transcoding needed)
+            status: 'submitted',
             uploadedBy: userId,
             uploadedAt: new Date(),
             isFreePreview: data.videoData.isFreePreview ?? false,
+            submissionPath: 'platform',
+            storage: 'youtube_unlisted',
+            statusChangedAt: new Date(),
+            statusChangedBy: userId,
         };
 
         module.videos.push(newVideo as any);
         await course.save();
+        await recordTransition({
+            entityType: 'lesson',
+            entityId: String(newVideo._id),
+            courseId: String(course._id),
+            actor: viewer,
+            from: null,
+            to: 'submitted',
+            meta: { path: 'platform', youtube: true },
+        });
 
         console.log('✅ YouTube lesson saved:', videoId);
 
@@ -617,8 +631,8 @@ export async function saveYouTubeLesson(data: {
             success: true,
             data: {
                 youtubeVideoId: videoId,
-                status: 'approved',
-                message: 'YouTube lesson added successfully',
+                status: 'submitted',
+                message: 'Lesson sent for review',
             },
         };
     } catch (error: any) {

@@ -111,14 +111,70 @@ export async function sendWelcomeEmail(options: WelcomeEmailOptions): Promise<bo
 // 🔧 Legacy Functions (Required for Build)
 // ---------------------------------------------------------
 
-export const getTrainerApprovalEmailTemplate = (name: string) => `
-  <h1>Congratulations ${name}!</h1>
-  <p>Your trainer application has been approved. You can now create courses.</p>
+/** Escape text that came from a person (a name, a reason) before it goes into email HTML. */
+export function escapeHtml(text: string): string {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function paragraphs(text: string): string {
+  return escapeHtml(text)
+    .split(/\n{2,}/)
+    .map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`)
+    .join('');
+}
+
+/**
+ * Accepted: says what to do next. `nextStepUrl` is the trainer area of the site.
+ */
+export const getTrainerApprovalEmailTemplate = (name: string, nextStepUrl?: string) => `
+  <h1>Congratulations ${escapeHtml(name)}!</h1>
+  <p>Your trainer application has been accepted.</p>
+  <p><strong>Next step:</strong> sign out and sign in again so your trainer access is active, then create your first course from your trainer dashboard${
+    nextStepUrl ? `: <a href="${escapeHtml(nextStepUrl)}">${escapeHtml(nextStepUrl)}</a>` : '.'
+  }</p>
+  <p>Every lesson is reviewed by our team before students can see it.</p>
 `;
 
-export const getTrainerRejectionEmailTemplate = (name: string) => `
-  <h1>Hello ${name}</h1>
+/** Rejected: always carries the reviewer's reason. */
+export const getTrainerRejectionEmailTemplate = (name: string, reason?: string) => `
+  <h1>Hello ${escapeHtml(name)}</h1>
   <p>Thank you for your interest. Unfortunately, your application was not approved at this time.</p>
+  ${reason ? `<p><strong>Reason from our team:</strong></p>${paragraphs(reason)}` : ''}
+  <p>You can apply again after 24 hours.</p>
+`;
+
+/** Needs info: the reviewer's request, and where to answer it. */
+export const getTrainerNeedsInfoEmailTemplate = (name: string, request: string, applyUrl?: string) => `
+  <h1>Hello ${escapeHtml(name)}</h1>
+  <p>We are reviewing your trainer application and need a little more information.</p>
+  <p><strong>What we need:</strong></p>${paragraphs(request)}
+  <p>Update your application${applyUrl ? ` here: <a href="${escapeHtml(applyUrl)}">${escapeHtml(applyUrl)}</a>` : ' from the trainer application page'}.</p>
+`;
+
+/** Path B: the lesson's video is on YouTube; the trainer pastes the link into the lesson. */
+export const getYoutubeLinkReadyEmailTemplate = (
+  name: string,
+  lessonTitle: string,
+  youtubeUrl: string,
+  manageUrl?: string
+) => `
+  <h1>Hello ${escapeHtml(name)}</h1>
+  <p>Your lesson <strong>${escapeHtml(lessonTitle)}</strong> has been edited and uploaded to the Inno Access YouTube channel as an unlisted video.</p>
+  <p><strong>Next step:</strong> paste this link into the lesson so it goes live under your name:</p>
+  <p><a href="${escapeHtml(youtubeUrl)}">${escapeHtml(youtubeUrl)}</a></p>
+  ${manageUrl ? `<p>Open your course: <a href="${escapeHtml(manageUrl)}">${escapeHtml(manageUrl)}</a></p>` : ''}
+`;
+
+/** A lesson was sent back for changes, with the reviewer's reason. */
+export const getLessonNeedsEditEmailTemplate = (name: string, lessonTitle: string, reason: string) => `
+  <h1>Hello ${escapeHtml(name)}</h1>
+  <p>Your lesson <strong>${escapeHtml(lessonTitle)}</strong> needs a change before it can go live.</p>
+  <p><strong>What to change:</strong></p>${paragraphs(reason)}
 `;
 
 export const getPasswordResetEmailTemplate = (userName: string, resetUrl: string) => `

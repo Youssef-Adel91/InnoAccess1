@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { clerkClient } from '@clerk/nextjs/server';
 import { connectDB } from '@/lib/db';
 import User from '@/models/User';
-import { getViewerWithRole } from '@/lib/viewer';
-import { ADMIN_ONLY } from '@/lib/roles';
+import { requirePermission } from '@/lib/viewer';
 
 interface FailedMigration {
     email: string;
@@ -21,13 +20,8 @@ interface FailedMigration {
 export async function POST(request: NextRequest) {
     try {
         // 1. Security check: admin only, plus a secret kept out of the code
-        const { viewer, allowed } = await getViewerWithRole(ADMIN_ONLY);
-        if (!allowed) {
-            return NextResponse.json(
-                { success: false, error: { message: viewer ? 'Forbidden' : 'Unauthorized', code: viewer ? 'FORBIDDEN' : 'UNAUTHORIZED' } },
-                { status: viewer ? 403 : 401 }
-            );
-        }
+        const { errorResponse } = await requirePermission('platform.manage');
+        if (errorResponse) return errorResponse;
 
         const { searchParams } = new URL(request.url);
         const secret = searchParams.get('secret');

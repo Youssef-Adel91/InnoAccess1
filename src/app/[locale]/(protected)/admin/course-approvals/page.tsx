@@ -1,3 +1,6 @@
+import { checkPagePermission } from '@/lib/viewer';
+import { hasPermission } from '@/lib/permissions';
+import { NoPermission } from '@/components/admin/NoPermission';
 import React from 'react';
 import { connectDB } from '@/lib/db';
 import Course, { CourseStatus } from '@/models/Course';
@@ -6,11 +9,17 @@ import CourseApprovalClient from './CourseApprovalClient';
 /** Never cache — always show the real-time pending queue */
 export const dynamic = 'force-dynamic';
 
-export default async function AdminCourseApprovalsPage() {
+export default async function AdminCourseApprovalsPage({ params }: { params: Promise<{ locale: string }> }) {
+    // Layouts don't stop a page from rendering, so the page checks too.
+    const { viewer, allowed } = await checkPagePermission('courses.review', (await params).locale);
+    if (!allowed) return <NoPermission />;
+    // Paid courses carry a payment contract: only full admins see them here.
+    const paidToo = hasPermission(viewer.permissions, 'courses.review_paid');
+
     await connectDB();
 
     // Fetch courses pending approval — status is the canonical field, no isPublished filter
-    const coursesDoc = await Course.find({ status: CourseStatus.PENDING_APPROVAL })
+    const coursesDoc = await Course.find({ status: CourseStatus.PENDING_APPROVAL, ...(paidToo ? {} : { isFree: true }) })
         .sort({ createdAt: 1 })
         .lean();
 
