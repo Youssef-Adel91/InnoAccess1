@@ -27,6 +27,8 @@ export default function JoinTrainerPage() {
     const [linkedInUrl, setLinkedInUrl] = useState('');
     const [websiteUrl, setWebsiteUrl] = useState('');
     const [specialization, setSpecialization] = useState('');
+    const [courseTitle, setCourseTitle] = useState('');
+    const [sampleVideoUrl, setSampleVideoUrl] = useState('');
     const [cvFile, setCvFile] = useState<File | null>(null);
     const [cvUrl, setCvUrl] = useState('');
 
@@ -46,7 +48,18 @@ export default function JoinTrainerPage() {
         try {
             const result = await getUserTrainerProfile();
             if (result.success && result.data?.profile) {
-                setProfile(result.data.profile);
+                const p = result.data.profile;
+                setProfile(p);
+                // More info requested: show the form again, filled in, with the request on top.
+                if (p.status === 'needs_info') {
+                    setBio(p.bio || '');
+                    setLinkedInUrl(p.linkedInUrl || '');
+                    setWebsiteUrl(p.websiteUrl || '');
+                    setSpecialization(p.specialization || '');
+                    setCourseTitle(p.courseTitle || '');
+                    setSampleVideoUrl(p.sampleVideoUrl || '');
+                    setCvUrl(p.cvUrl || '');
+                }
             }
         } catch (err) {
             console.error('Error fetching profile:', err);
@@ -97,6 +110,8 @@ export default function JoinTrainerPage() {
                 websiteUrl: websiteUrl || undefined,
                 cvUrl: uploadedCvUrl,
                 specialization,
+                courseTitle,
+                sampleVideoUrl,
             });
 
             if (!result.success) {
@@ -128,7 +143,7 @@ export default function JoinTrainerPage() {
 
     // Show status if profile exists
     if (profile) {
-        if (profile.status === 'pending') {
+        if (profile.status === 'new' || profile.status === 'in_review') {
             return (
                 <div className="min-h-screen bg-gray-100 py-12">
                     <div className="max-w-2xl mx-auto px-4">
@@ -158,7 +173,7 @@ export default function JoinTrainerPage() {
             );
         }
 
-        if (profile.status === 'approved') {
+        if (profile.status === 'accepted') {
             return (
                 <div className="min-h-screen bg-gray-100 py-12">
                     <div className="max-w-2xl mx-auto px-4">
@@ -214,6 +229,8 @@ export default function JoinTrainerPage() {
                                     setLinkedInUrl(profile.linkedInUrl || '');
                                     setWebsiteUrl(profile.websiteUrl || '');
                                     setSpecialization(profile.specialization || '');
+                                    setCourseTitle(profile.courseTitle || '');
+                                    setSampleVideoUrl(profile.sampleVideoUrl || '');
                                     setCvUrl(profile.cvUrl || '');
                                 }}
                                 className="w-full bg-blue-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-blue-700 transition-colors"
@@ -238,11 +255,20 @@ export default function JoinTrainerPage() {
                         {t('subtitle')}
                     </p>
 
+                    {profile?.status === 'needs_info' && (
+                        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6" role="status">
+                            <h2 className="font-semibold text-amber-900 mb-2">{t('needsInfoTitle')}</h2>
+                            <p className="text-amber-900 whitespace-pre-line">{profile.infoRequest}</p>
+                        </div>
+                    )}
+
                     <form onSubmit={handleSubmit}>
                         <TrainerRegistrationForm
                             data={{
                                 bio,
                                 specialization,
+                                courseTitle,
+                                sampleVideoUrl,
                                 linkedInUrl,
                                 websiteUrl,
                                 cvFile,
@@ -252,6 +278,8 @@ export default function JoinTrainerPage() {
                                 switch (field) {
                                     case 'bio': setBio(value as string); break;
                                     case 'specialization': setSpecialization(value as string); break;
+                                    case 'courseTitle': setCourseTitle(value as string); break;
+                                    case 'sampleVideoUrl': setSampleVideoUrl(value as string); break;
                                     case 'linkedInUrl': setLinkedInUrl(value as string); break;
                                     case 'websiteUrl': setWebsiteUrl(value as string); break;
                                     case 'cvFile': setCvFile(value as File | null); break;

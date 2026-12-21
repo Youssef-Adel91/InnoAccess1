@@ -1,3 +1,5 @@
+import { checkPagePermission } from '@/lib/viewer';
+import { NoPermission } from '@/components/admin/NoPermission';
 import { getTranslations } from 'next-intl/server';
 import { connectDB } from '@/lib/db';
 import User, { UserRole } from '@/models/User';
@@ -10,7 +12,10 @@ import { currentUser } from '@clerk/nextjs/server';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminTrainersDirectoryPage() {
+export default async function AdminTrainersDirectoryPage({ params }: { params: Promise<{ locale: string }> }) {
+    // Layouts don't stop a page from rendering, so the page checks too.
+    const { allowed } = await checkPagePermission('trainers.read', (await params).locale);
+    if (!allowed) return <NoPermission />;
     const t = await getTranslations('AdminTrainers');
     const user = await currentUser();
 

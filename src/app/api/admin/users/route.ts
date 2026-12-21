@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { currentUser } from '@clerk/nextjs/server';
-import { requireRole } from '@/lib/viewer';
-import { ADMIN_ONLY } from '@/lib/roles';
+import { requirePermission } from '@/lib/viewer';
 import { connectDB } from '@/lib/db';
 import User, { UserRole } from '@/models/User';
 
@@ -25,7 +24,7 @@ import User, { UserRole } from '@/models/User';
 export async function GET(request: NextRequest) {
     try {
         // Auth guard: admins only
-        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        const { viewer, errorResponse } = await requirePermission('users.read');
         if (errorResponse) return errorResponse;
 
         const { searchParams } = new URL(request.url);
@@ -107,7 +106,7 @@ export async function GET(request: NextRequest) {
  */
 export async function PATCH(request: NextRequest) {
     try {
-        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        const { viewer, errorResponse } = await requirePermission('platform.manage');
         if (errorResponse) return errorResponse;
 
         const body = await request.json();

@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter } from '@/i18n/navigation';
 import { useLocale } from 'next-intl';
-import { submitTrainerApplication } from '@/app/actions/trainerApplication';
+import { submitTrainerApplication, getUserTrainerProfile } from '@/app/actions/trainerApplication';
 import {
     Award,
     Upload,
@@ -15,6 +15,8 @@ import {
     BookOpen,
     Clock,
     XCircle,
+    Video,
+    AlertTriangle,
 } from 'lucide-react';
 
 export default function TrainerApplyPage() {
@@ -29,6 +31,29 @@ export default function TrainerApplyPage() {
     const [websiteUrl, setWebsiteUrl] = useState('');
     const [cvFile, setCvFile] = useState<File | null>(null);
     const [cvUrl, setCvUrl] = useState('');
+    const [courseTitle, setCourseTitle] = useState('');
+    const [sampleVideoUrl, setSampleVideoUrl] = useState('');
+    // Existing application, if any: shows the reviewer's request when more info is needed.
+    const [existingStatus, setExistingStatus] = useState<string | null>(null);
+    const [infoRequest, setInfoRequest] = useState('');
+
+    useEffect(() => {
+        getUserTrainerProfile().then((res) => {
+            const profile = res.success ? res.data?.profile : null;
+            if (!profile) return;
+            setExistingStatus(profile.status);
+            if (profile.status === 'needs_info') {
+                setInfoRequest(profile.infoRequest || '');
+                setBio(profile.bio || '');
+                setSpecialization(profile.specialization || '');
+                setLinkedInUrl(profile.linkedInUrl || '');
+                setWebsiteUrl(profile.websiteUrl || '');
+                setCourseTitle(profile.courseTitle || '');
+                setSampleVideoUrl(profile.sampleVideoUrl || '');
+                if (profile.cvUrl) setCvUrl(profile.cvUrl);
+            }
+        });
+    }, []);
 
     // UI state
     const [uploading, setUploading] = useState(false);
@@ -92,6 +117,14 @@ export default function TrainerApplyPage() {
             setError(isAr ? 'يرجى رفع سيرتك الذاتية (PDF).' : 'Please upload your CV (PDF).');
             return;
         }
+        if (courseTitle.trim().length < 3) {
+            setError(isAr ? 'اكتب اسم الكورس اللي عايز تقدّمه.' : 'Please enter the title of the course you want to teach.');
+            return;
+        }
+        if (!/^https:\/\/\S+$/i.test(sampleVideoUrl.trim())) {
+            setError(isAr ? 'حط لينك https لفيديو تجريبي.' : 'Please add an https link to a sample video.');
+            return;
+        }
         if (bio.trim().length < 50) {
             setError(
                 isAr
@@ -109,6 +142,8 @@ export default function TrainerApplyPage() {
             linkedInUrl: linkedInUrl.trim() || undefined,
             websiteUrl: websiteUrl.trim() || undefined,
             cvUrl,
+            courseTitle: courseTitle.trim(),
+            sampleVideoUrl: sampleVideoUrl.trim(),
         });
 
         if (result.success) {
@@ -123,7 +158,7 @@ export default function TrainerApplyPage() {
     };
 
     // ─── Success / Pending State ─────────────────────────────────────────────
-    if (submitted) {
+    if (submitted || existingStatus === 'new' || existingStatus === 'in_review') {
         return (
             <main
                 className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-purple-50 flex items-center justify-center px-4"
@@ -180,6 +215,19 @@ export default function TrainerApplyPage() {
                     onSubmit={handleSubmit}
                     className="bg-white rounded-3xl shadow-xl border border-gray-200/80 p-8 space-y-6"
                 >
+                    {/* The reviewer asked for more information: the one thing to do now. */}
+                    {existingStatus === 'needs_info' && (
+                        <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-sm">
+                            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+                            <div>
+                                <p className="font-semibold mb-1">
+                                    {isAr ? 'المطلوب منك: كمّل البيانات دي وابعت الطلب تاني' : 'Next step: add this information and send your application again'}
+                                </p>
+                                <p className="whitespace-pre-line">{infoRequest}</p>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Global Error */}
                     {error && (
                         <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
@@ -206,6 +254,43 @@ export default function TrainerApplyPage() {
                             }
                             className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent text-gray-900 placeholder:text-gray-400 transition-all"
                         />
+                    </div>
+
+                    {/* Course title */}
+                    <div>
+                        <label htmlFor="courseTitle" className="block text-sm font-semibold text-gray-700 mb-1.5">
+                            <BookOpen className="inline w-4 h-4 mr-1 text-purple-500" />
+                            {isAr ? 'اسم الكورس اللي عايز تقدّمه *' : 'Title of the course you want to teach *'}
+                        </label>
+                        <input
+                            id="courseTitle"
+                            type="text"
+                            required
+                            maxLength={200}
+                            value={courseTitle}
+                            onChange={(e) => setCourseTitle(e.target.value)}
+                            className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent text-gray-900 placeholder:text-gray-400 transition-all"
+                        />
+                    </div>
+
+                    {/* Sample video */}
+                    <div>
+                        <label htmlFor="sampleVideoUrl" className="block text-sm font-semibold text-gray-700 mb-1.5">
+                            <Video className="inline w-4 h-4 mr-1 text-purple-500" />
+                            {isAr ? 'لينك فيديو تجريبي *' : 'Sample video link *'}
+                        </label>
+                        <input
+                            id="sampleVideoUrl"
+                            type="url"
+                            required
+                            value={sampleVideoUrl}
+                            onChange={(e) => setSampleVideoUrl(e.target.value)}
+                            placeholder="https://"
+                            className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent text-gray-900 placeholder:text-gray-400 transition-all"
+                        />
+                        <p className="mt-1 text-xs text-gray-500">
+                            {isAr ? 'فيديو قصير بتشرح فيه أي حاجة (YouTube أو Google Drive أو غيره).' : 'A short clip of you teaching (YouTube, Google Drive or similar).'}
+                        </p>
                     </div>
 
                     {/* Bio */}

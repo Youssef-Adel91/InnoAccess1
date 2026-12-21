@@ -1,12 +1,21 @@
 import mongoose, { Schema, Model, Document, Types } from 'mongoose';
 
 /**
- * Trainer Application Status Enum
+ * Trainer application status.
+ * NEW / IN_REVIEW / ACCEPTED / REJECTED / NEEDS_INFO is the pipeline (lib/applicationStatus).
+ * PENDING and APPROVED are legacy values that older documents still hold; they read as
+ * NEW and ACCEPTED until scripts/migrate-pipeline-statuses.ts rewrites them.
  */
 export enum TrainerStatus {
-    PENDING = 'pending',
-    APPROVED = 'approved',
+    NEW = 'new',
+    IN_REVIEW = 'in_review',
+    ACCEPTED = 'accepted',
     REJECTED = 'rejected',
+    NEEDS_INFO = 'needs_info',
+    /** @deprecated legacy, reads as NEW */
+    PENDING = 'pending',
+    /** @deprecated legacy, reads as ACCEPTED */
+    APPROVED = 'approved',
 }
 
 /**
@@ -19,9 +28,18 @@ export interface ITrainerProfile extends Document {
     websiteUrl?: string;
     cvUrl: string; // Vercel Blob URL
     specialization: string;
+    /** Title of the first course the applicant wants to teach (required for new applications). */
+    courseTitle?: string;
+    /** Link to a short sample video (required for new applications). */
+    sampleVideoUrl?: string;
     status: TrainerStatus;
     rejectionReason?: string;
     rejectedAt?: Date; // When the application was rejected (for 24h cooldown)
+    /** What the reviewer asked for when the status is needs_info. */
+    infoRequest?: string;
+    /** Who made the last decision, and when the status last changed. */
+    decidedBy?: string;
+    statusChangedAt?: Date;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -66,14 +84,30 @@ const TrainerProfileSchema = new Schema<ITrainerProfile>(
             required: [true, 'Specialization is required'],
             trim: true,
         },
+        courseTitle: {
+            type: String,
+            trim: true,
+            maxlength: [200, 'Course title cannot exceed 200 characters'],
+        },
+        sampleVideoUrl: {
+            type: String,
+            trim: true,
+            maxlength: [2048, 'Sample video link is too long'],
+        },
         status: {
             type: String,
             enum: Object.values(TrainerStatus),
-            default: TrainerStatus.PENDING,
+            default: TrainerStatus.NEW,
         },
+        infoRequest: {
+            type: String,
+            maxlength: [1000, 'Request cannot exceed 1000 characters'],
+        },
+        decidedBy: { type: String },
+        statusChangedAt: { type: Date },
         rejectionReason: {
             type: String,
-            maxlength: [500, 'Rejection reason cannot exceed 500 characters'],
+            maxlength: [1000, 'Rejection reason cannot exceed 1000 characters'],
         },
         rejectedAt: {
             type: Date,

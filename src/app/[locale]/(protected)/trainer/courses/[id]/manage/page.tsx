@@ -9,6 +9,9 @@ import { getCourseForManagement, addModule, publishCourse, deleteModule, deleteV
 import { saveLessonVideo } from '@/app/actions/bunnyUpload';
 import { VideoUploader } from '@/components/trainer/VideoUploader';
 import { YouTubeUploader } from '@/components/trainer/YouTubeUploader';
+import { YoutubeRequestForm } from '@/components/trainer/YoutubeRequestForm';
+import { LessonNextAction, LessonStatusBadge } from '@/components/trainer/LessonNextAction';
+import { readLessonStatus } from '@/lib/lessonStatus';
 import LiveCourseManagement from '@/components/trainer/LiveCourseManagement';
 import { ArrowLeft, Plus, ChevronDown, ChevronUp, Video, CheckCircle, Clock, XCircle, Trash2, Edit2, Youtube, Upload, Share2 } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
@@ -55,8 +58,14 @@ interface VideoLesson {
     videoType?: 'upload' | 'youtube'; // NEW: video source type
     bunnyVideoId?: string;
     youtubeUrl?: string;              // NEW: YouTube URL for youtube-type lessons
-    status: 'pending' | 'approved' | 'rejected';
+    /** Pipeline status; old lessons may still hold pending / approved / rejected. */
+    status: string;
     rejectionReason?: string;
+    transcript?: string;
+    submissionPath?: 'platform' | 'youtube';
+    storage?: string;
+    driveLink?: string;
+    youtubeVideoId?: string;
     duration: number;
     isFreePreview: boolean;
 }
@@ -78,7 +87,7 @@ export default function ManageCoursePage() {
     const [showAddModule, setShowAddModule] = useState(false);
     const [showAddLesson, setShowAddLesson] = useState<string | null>(null);
     // Track which video type (upload or youtube) is selected per module add-lesson panel
-    const [lessonVideoType, setLessonVideoType] = useState<Record<string, 'upload' | 'youtube'>>({});
+    const [lessonVideoType, setLessonVideoType] = useState<Record<string, 'upload' | 'youtube' | 'inno_youtube'>>({});
 
     // Add Module State
     const [newModuleTitle, setNewModuleTitle] = useState('');
@@ -92,8 +101,8 @@ export default function ManageCoursePage() {
         }
     }, [isSignedIn, courseId]);
 
-    const fetchCourse = async () => {
-        setLoading(true);
+    const fetchCourse = async (quiet = false) => {
+        if (!quiet) setLoading(true);
         setError(null);
 
         try {
@@ -104,8 +113,8 @@ export default function ManageCoursePage() {
             }
 
             setCourse(result.data?.course || null);
-            // Expand first module by default
-            setExpandedModules(new Set([result.data?.course?.modules?.[0]?._id ?? ''].filter(Boolean)));
+            // Expand first module by default (only on the first load, so a refresh keeps the view)
+            if (!quiet) setExpandedModules(new Set([result.data?.course?.modules?.[0]?._id ?? ''].filter(Boolean)));
         } catch (err: any) {
             setError(err.message);
         } finally {
@@ -293,33 +302,6 @@ export default function ManageCoursePage() {
         return <Video className="h-5 w-5 text-gray-400 mr-3" aria-label="Uploaded video" />;
     };
 
-    const getStatusBadge = (status: string) => {
-        switch (status) {
-            case 'approved':
-                return (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                        <CheckCircle className="h-3 w-3 mr-1" />
-                        Approved
-                    </span>
-                );
-            case 'pending':
-                return (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                        <Clock className="h-3 w-3 mr-1" />
-                        Pending
-                    </span>
-                );
-            case 'rejected':
-                return (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                        <XCircle className="h-3 w-3 mr-1" />
-                        Rejected
-                    </span>
-                );
-            default:
-                return null;
-        }
-    };
 
     if (!isLoaded || loading) {
         return (
@@ -517,8 +499,9 @@ export default function ManageCoursePage() {
                                                         {module.videos.map((video, videoIndex) => (
                                                             <div
                                                                 key={video._id}
-                                                                className="flex items-center justify-between p-4 bg-gray-50 rounded-lg"
+                                                                className="p-4 bg-gray-50 rounded-lg"
                                                             >
+                                                            <div className="flex items-center justify-between">
                                                                 <div className="flex items-center flex-1">
                                                                     {getVideoIcon(video)}
                                                                     <div className="flex-1">
@@ -536,12 +519,7 @@ export default function ManageCoursePage() {
                                                                             Free Preview
                                                                         </span>
                                                                     )}
-                                                                    {getStatusBadge(video.status)}
-                                                                    {video.status === 'rejected' && video.rejectionReason && (
-                                                                        <p className="text-sm text-red-600">
-                                                                            {video.rejectionReason}
-                                                                        </p>
-                                                                    )}
+                                                                    <LessonStatusBadge status={readLessonStatus(video.status)} />
                                                                     <button
                                                                         onClick={() => handleDeleteVideo(moduleIndex, videoIndex)}
                                                                         className="p-1 text-red-600 hover:bg-red-50 rounded transition-colors"
@@ -550,6 +528,13 @@ export default function ManageCoursePage() {
                                                                         <Trash2 className="h-4 w-4" />
                                                                     </button>
                                                                 </div>
+                                                            </div>
+                                                            <LessonNextAction
+                                                                courseId={courseId}
+                                                                moduleIndex={moduleIndex}
+                                                                lesson={video}
+                                                                onChanged={() => fetchCourse(true)}
+                                                            />
                                                             </div>
                                                         ))}
                                                     </div>
@@ -620,6 +605,29 @@ export default function ManageCoursePage() {
                                                                     <Youtube className="h-4 w-4 text-red-500" aria-hidden="true" />
                                                                     <span className="text-sm font-medium text-gray-800">YouTube Link</span>
                                                                 </label>
+
+                                                                {/* Path B: Inno Access edits and uploads (free courses only) */}
+                                                                {course.isFree && (
+                                                                    <label
+                                                                        className={`flex-1 flex items-center gap-2 p-3 border-2 rounded-lg cursor-pointer transition-colors ${lessonVideoType[module._id] === 'inno_youtube'
+                                                                            ? 'border-red-500 bg-red-50'
+                                                                            : 'border-gray-300 bg-white hover:border-gray-400'
+                                                                            }`}
+                                                                    >
+                                                                        <input
+                                                                            type="radio"
+                                                                            name={`video-type-${module._id}`}
+                                                                            value="inno_youtube"
+                                                                            checked={lessonVideoType[module._id] === 'inno_youtube'}
+                                                                            onChange={() =>
+                                                                                setLessonVideoType((prev) => ({ ...prev, [module._id]: 'inno_youtube' }))
+                                                                            }
+                                                                            className="h-4 w-4 text-red-600"
+                                                                        />
+                                                                        <Youtube className="h-4 w-4 text-red-500" aria-hidden="true" />
+                                                                        <span className="text-sm font-medium text-gray-800">Publish on YouTube (Inno Access)</span>
+                                                                    </label>
+                                                                )}
                                                             </div>
                                                         </fieldset>
 
@@ -654,6 +662,13 @@ export default function ManageCoursePage() {
                                                                         ? false
                                                                         : (document.getElementById(`freePreview-${module._id}`) as HTMLInputElement)?.checked || false
                                                                 }
+                                                            />
+                                                        ) : lessonVideoType[module._id] === 'inno_youtube' && course.isFree ? (
+                                                            <YoutubeRequestForm
+                                                                courseId={courseId}
+                                                                moduleIndex={moduleIndex}
+                                                                nextOrder={(module.videos?.length ?? 0) + 1}
+                                                                onSuccess={() => fetchCourse(true)}
                                                             />
                                                         ) : (
                                                             <YouTubeUploader

@@ -1,128 +1,101 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useUser } from '@clerk/nextjs';
-import { useRouter } from '@/i18n/navigation';
-import { TrainerRequestCard } from '@/components/admin/TrainerRequestCard';
+import { useCallback, useEffect, useState } from 'react';
+import { TrainerRequestCard, type TrainerApplicationRow } from '@/components/admin/TrainerRequestCard';
 
-interface TrainerApplication {
-    _id: string;
-    userId: {
-        _id: string;
-        name: string;
-        email: string;
-    };
-    bio: string;
-    linkedInUrl?: string;
-    websiteUrl?: string;
-    cvUrl: string;
-    specialization: string;
-    createdAt: Date;
-}
+type Filter = 'open' | 'new' | 'in_review' | 'needs_info' | 'accepted' | 'rejected';
 
+const FILTERS: { id: Filter; label: string }[] = [
+    { id: 'open', label: 'Open queue' },
+    { id: 'new', label: 'New' },
+    { id: 'in_review', label: 'In review' },
+    { id: 'needs_info', label: 'Waiting for applicant' },
+    { id: 'accepted', label: 'Accepted' },
+    { id: 'rejected', label: 'Rejected' },
+];
+
+/**
+ * Trainer application queue. Access is checked on the server by the layout
+ * (trainer_apps.read) and by every API route and action this page calls.
+ */
 export default function TrainerRequestsPage() {
-    const { user, isLoaded } = useUser();
-    const router = useRouter();
-    const [applications, setApplications] = useState<TrainerApplication[]>([]);
+    const [filter, setFilter] = useState<Filter>('open');
+    const [applications, setApplications] = useState<TrainerApplicationRow[]>([]);
+    const [counts, setCounts] = useState<Record<string, number>>({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    // Check if user is signed in
-    useEffect(() => {
-        if (!isLoaded) return;
-
-        if (!user) {
-            router.push('/dashboard');
-        }
-    }, [user, isLoaded, router]);
-
-    // Fetch pending applications
-    const fetchApplications = async () => {
+    const fetchApplications = useCallback(async () => {
         setLoading(true);
         setError(null);
-
         try {
-            const response = await fetch('/api/admin/trainer-requests');
+            const query = filter === 'open' ? '' : `?status=${filter}`;
+            const response = await fetch(`/api/admin/trainer-requests${query}`);
             const data = await response.json();
-
             if (data.success && data.data) {
-                const appsList = Array.isArray(data.data)
-                    ? data.data
-                    : Array.isArray(data.data.applications)
-                        ? data.data.applications
-                        : [];
-                setApplications(appsList);
+                setApplications(Array.isArray(data.data.applications) ? data.data.applications : []);
+                setCounts(data.data.counts ?? {});
             } else {
                 setError(data.error?.message || 'Failed to fetch applications');
                 setApplications([]);
             }
-        } catch (err: any) {
-            setError('Error loading applications. Please try again.');
+        } catch (err) {
             console.error('Error fetching applications:', err);
+            setError('Error loading applications. Please try again.');
         } finally {
             setLoading(false);
         }
-    };
+    }, [filter]);
 
     useEffect(() => {
-        if (isLoaded && user) {
-            fetchApplications();
-        }
-    }, [isLoaded, user]);
-
-    if (!isLoaded) {
-        return (
-            <div className="min-h-screen flex items-center justify-center">
-                <div className="text-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-                    <p className="mt-4 text-gray-600">Loading...</p>
-                </div>
-            </div>
-        );
-    }
-
-    if (!user) {
-        return null;
-    }
+        fetchApplications();
+    }, [fetchApplications]);
 
     return (
         <div className="min-h-screen bg-gray-100 py-8">
             <div className="max-w-6xl mx-auto px-4">
-                {/* Header */}
-                <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-gray-900 mb-2">
-                        Trainer Application Requests
-                    </h1>
+                <div className="mb-6">
+                    <h1 className="text-3xl font-bold text-gray-900 mb-2">Trainer applications</h1>
                     <p className="text-gray-600">
-                        Review and approve/reject trainer applications from users.
+                        Nothing an applicant submits is public until the application is accepted.
                     </p>
                 </div>
 
-                {/* Stats Bar */}
-                <div className="bg-white rounded-lg shadow-md p-6 mb-6">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <h2 className="text-2xl font-bold text-gray-900">
-                                {applications.length}
-                            </h2>
-                            <p className="text-gray-600">Pending Applications</p>
-                        </div>
-                        <div className="text-4xl">📋</div>
-                    </div>
-                </div>
-
-                {/* Refresh Button */}
-                <div className="mb-6">
+                <div className="mb-6 flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter applications">
+                    {FILTERS.map((f) => (
+                        <button
+                            key={f.id}
+                            role="tab"
+                            aria-selected={filter === f.id}
+                            onClick={() => setFilter(f.id)}
+                            className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                                filter === f.id ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-200'
+                            }`}
+                        >
+                            {f.label}
+                        </button>
+                    ))}
                     <button
                         onClick={fetchApplications}
                         disabled={loading}
-                        className="bg-blue-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
+                        className="ms-auto rounded-lg bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 disabled:opacity-50"
                     >
-                        {loading ? 'Loading...' : '🔄 Refresh'}
+                        {loading ? 'Loading...' : 'Refresh'}
                     </button>
                 </div>
 
-                {/* Loading State */}
+                {filter === 'open' && !loading && (
+                    <p className="mb-4 text-sm text-gray-600">
+                        {counts.new ?? 0} new, {counts.in_review ?? 0} in review, {counts.needs_info ?? 0} waiting for the applicant.
+                    </p>
+                )}
+
+                {error && (
+                    <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6" role="alert">
+                        <p className="text-red-800">{error}</p>
+                    </div>
+                )}
+
                 {loading && (
                     <div className="text-center py-12">
                         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
@@ -130,38 +103,17 @@ export default function TrainerRequestsPage() {
                     </div>
                 )}
 
-                {/* Error State */}
-                {error && (
-                    <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
-                        <p className="text-red-800">{error}</p>
-                    </div>
-                )}
-
-                {/* Empty State */}
-                {!loading && applications.length === 0 && (
+                {!loading && !error && applications.length === 0 && (
                     <div className="bg-white rounded-lg shadow-md p-12 text-center">
-                        <div className="text-6xl mb-4">✅</div>
-                        <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                            No Pending Applications
-                        </h3>
-                        <p className="text-gray-600">
-                            All trainer applications have been reviewed.
-                        </p>
+                        <h3 className="text-xl font-semibold text-gray-900 mb-2">Nothing here</h3>
+                        <p className="text-gray-600">No applications in this list.</p>
                     </div>
                 )}
 
-                {/* Application Cards */}
-                {!loading && applications.length > 0 && (
-                    <div>
-                        {applications.map((application) => (
-                            <TrainerRequestCard
-                                key={application._id}
-                                application={application}
-                                onStatusUpdate={fetchApplications}
-                            />
-                        ))}
-                    </div>
-                )}
+                {!loading &&
+                    applications.map((application) => (
+                        <TrainerRequestCard key={application._id} application={application} onStatusUpdate={fetchApplications} />
+                    ))}
             </div>
         </div>
     );

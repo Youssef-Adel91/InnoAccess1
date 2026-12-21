@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 //     the bare path (e.g. '/about') and prepends the new locale correctly.
 import { Link, useRouter, usePathname } from '@/i18n/navigation';
 import { normalizeRole } from '@/lib/roles';
+import { effectivePermissions, hasPermission, isAdminRole, type Permission } from '@/lib/permissions';
 import {
     Briefcase,
     GraduationCap,
@@ -97,6 +98,9 @@ export function Header({ locale = 'en' }: HeaderProps) {
     const { user, isLoaded, isSignedIn } = useUser();
     const { signOut } = useClerk();
     const userRole = normalizeRole(user?.publicMetadata?.role);
+    // Display only: which admin links to show. Every admin page and route checks on the server.
+    const adminPerms = effectivePermissions(userRole, user?.publicMetadata?.permissions);
+    const can = (p: Permission) => hasPermission(adminPerms, p);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [pendingCount, setPendingCount] = useState(0);
 
@@ -221,28 +225,38 @@ export function Header({ locale = 'en' }: HeaderProps) {
                                 </Link>
                             </>
                         )}
-                        {userRole === 'admin' && (
+                        {isAdminRole(userRole) && (
                             <>
+                                {can('trainers.read') && (
                                 <Link href="/admin/trainers" className={navLink('/admin/trainers')} aria-current={isActive('/admin/trainers') ? 'page' : undefined}>
                                     <Users className="mr-2 h-4 w-4" aria-hidden="true" />
                                     {t('nav.trainersDirectory')}
                                 </Link>
+                                )}
+                                {can('trainer_apps.read') && (
                                 <Link href="/admin/trainers/requests" className={navLink('/admin/trainers/requests')} aria-current={isActive('/admin/trainers/requests') ? 'page' : undefined}>
                                     <Users className="mr-2 h-4 w-4" aria-hidden="true" />
                                     {t('nav.trainerRequests')}
                                 </Link>
+                                )}
+                                {can('lessons.review') && (
                                 <Link href="/admin/approvals" className={navLink('/admin/approvals')} aria-current={isActive('/admin/approvals') ? 'page' : undefined}>
                                     <Video className="mr-2 h-4 w-4" aria-hidden="true" />
                                     {t('nav.videoApprovals')}
                                 </Link>
+                                )}
+                                {can('courses.review') && (
                                 <Link href="/admin/course-approvals" className={navLink('/admin/course-approvals')} aria-current={isActive('/admin/course-approvals') ? 'page' : undefined}>
                                     <BookOpen className="mr-2 h-4 w-4" aria-hidden="true" />
                                     Course Approvals
                                 </Link>
+                                )}
+                                {can('platform.manage') && (
                                 <Link href="/admin/orders" className={navLink('/admin/orders')} aria-current={isActive('/admin/orders') ? 'page' : undefined}>
                                     <CreditCard className="mr-2 h-4 w-4" aria-hidden="true" />
                                     {t('nav.orders')}
                                 </Link>
+                                )}
                             </>
                         )}
                         {userRole === 'volunteer' && (
@@ -268,7 +282,9 @@ export function Header({ locale = 'en' }: HeaderProps) {
                                     href={
                                         userRole === 'student' || userRole === 'volunteer' || !userRole
                                             ? '/dashboard'
-                                            : `/${userRole}`
+                                            : isAdminRole(userRole)
+                                              ? '/admin'
+                                              : `/${userRole}`
                                     }
                                     className="hidden sm:inline-flex items-center px-3 py-2 rounded-lg text-sm font-medium text-gray-700 transition-all duration-200 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 min-h-[44px]"
                                     aria-label={t('auth.dashboard')}
@@ -413,28 +429,38 @@ export function Header({ locale = 'en' }: HeaderProps) {
                                 </Link>
                             </>
                         )}
-                        {userRole === 'admin' && (
+                        {isAdminRole(userRole) && (
                             <>
+                                {can('trainers.read') && (
                                 <Link href="/admin/trainers" className={mobileLink('/admin/trainers')} onClick={() => setMobileMenuOpen(false)} aria-current={isActive('/admin/trainers') ? 'page' : undefined}>
                                     <Users className="mr-3 h-5 w-5 shrink-0" aria-hidden="true" />
                                     {t('nav.trainersDirectory')}
                                 </Link>
+                                )}
+                                {can('trainer_apps.read') && (
                                 <Link href="/admin/trainers/requests" className={mobileLink('/admin/trainers/requests')} onClick={() => setMobileMenuOpen(false)} aria-current={isActive('/admin/trainers/requests') ? 'page' : undefined}>
                                     <Users className="mr-3 h-5 w-5 shrink-0" aria-hidden="true" />
                                     {t('nav.trainerRequests')}
                                 </Link>
+                                )}
+                                {can('lessons.review') && (
                                 <Link href="/admin/approvals" className={mobileLink('/admin/approvals')} onClick={() => setMobileMenuOpen(false)} aria-current={isActive('/admin/approvals') ? 'page' : undefined}>
                                     <Video className="mr-3 h-5 w-5 shrink-0" aria-hidden="true" />
                                     {t('nav.videoApprovals')}
                                 </Link>
+                                )}
+                                {can('courses.review') && (
                                 <Link href="/admin/course-approvals" className={mobileLink('/admin/course-approvals')} onClick={() => setMobileMenuOpen(false)} aria-current={isActive('/admin/course-approvals') ? 'page' : undefined}>
                                     <BookOpen className="mr-3 h-5 w-5 shrink-0" aria-hidden="true" />
                                     Course Approvals
                                 </Link>
+                                )}
+                                {can('platform.manage') && (
                                 <Link href="/admin/orders" className={mobileLink('/admin/orders')} onClick={() => setMobileMenuOpen(false)} aria-current={isActive('/admin/orders') ? 'page' : undefined}>
                                     <CreditCard className="mr-3 h-5 w-5 shrink-0" aria-hidden="true" />
                                     {t('nav.orders')}
                                 </Link>
+                                )}
                             </>
                         )}
                         {userRole === 'volunteer' && (
@@ -471,7 +497,9 @@ export function Header({ locale = 'en' }: HeaderProps) {
                                     href={
                                         userRole === 'student' || userRole === 'volunteer' || !userRole
                                             ? '/dashboard'
-                                            : `/${userRole}`
+                                            : isAdminRole(userRole)
+                                              ? '/admin'
+                                              : `/${userRole}`
                                     }
                                     className="flex items-center w-full min-h-[44px] px-4 py-3 rounded-xl text-sm font-semibold text-gray-700 hover:bg-blue-50 hover:text-blue-700 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                                     onClick={() => setMobileMenuOpen(false)}

@@ -12,6 +12,7 @@ import '@/models/Enrollment';
 import '@/models/Order';
 import '@/models/Notification';
 import '@/models/TrainerProfile';
+import '@/models/AuditLog';
 // Affiliate Marketing models
 import '@/models/Commission';
 import '@/models/Wallet';

@@ -7,7 +7,18 @@
  * an authorization decision.
  */
 
-export const ROLES = ['student', 'trainer', 'pending_trainer', 'volunteer', 'company', 'admin'] as const;
+export const ROLES = [
+    'student',
+    'trainer',
+    'pending_trainer',
+    'volunteer',
+    'company',
+    'admin',
+    // Narrower admin roles. `admin` stays the superset; see lib/permissions.
+    'content_admin',
+    'trainer_admin',
+    'support_admin',
+] as const;
 export type Role = (typeof ROLES)[number];
 
 /** The only place the legacy alias `user` is mapped to `student`. */
@@ -27,6 +38,8 @@ export const ADMIN_ONLY: readonly Role[] = ['admin'];
 export const TRAINER_APPLICANT_ROLES: readonly Role[] = ['student', 'pending_trainer'];
 export const TRAINER_OR_COMPANY_ROLES: readonly Role[] = ['trainer', 'company', 'admin'];
 export const VOLUNTEER_ROLES: readonly Role[] = ['volunteer', 'admin'];
+/** Every role that may enter /admin. Which pages and routes each one reaches is lib/permissions. */
+export const ADMIN_AREA_ROLES: readonly Role[] = ['admin', 'content_admin', 'trainer_admin', 'support_admin'];
 
 export type AuthzFailure = { status: 401 | 403; code: 'UNAUTHORIZED' | 'FORBIDDEN'; message: string };
 
@@ -43,13 +56,27 @@ export function authorize(
 
 /** i18n key (under the `roles` namespace) for a role label. */
 export function roleLabelKey(role: Role | null): string {
-    return role === 'pending_trainer' ? 'pendingTrainer' : role ?? 'student';
+    switch (role) {
+        case 'pending_trainer':
+            return 'pendingTrainer';
+        case 'content_admin':
+            return 'contentAdmin';
+        case 'trainer_admin':
+            return 'trainerAdmin';
+        case 'support_admin':
+            return 'supportAdmin';
+        default:
+            return role ?? 'student';
+    }
 }
 
 /** Canonical home path for a role within a locale (pure, edge-safe: also used by middleware). */
 export function roleHomePath(role: Role | null | undefined, locale: string): string {
     switch (role) {
         case 'admin':
+        case 'content_admin':
+        case 'trainer_admin':
+        case 'support_admin':
             return `/${locale}/admin`;
         case 'trainer':
             return `/${locale}/trainer`;

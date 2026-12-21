@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole } from '@/lib/viewer';
-import { ADMIN_ONLY } from '@/lib/roles';
+import { requirePermission } from '@/lib/viewer';
 import { connectDB } from '@/lib/db';
 import Commission from '@/models/Commission';
 import User, { UserRole } from '@/models/User';
@@ -21,7 +20,7 @@ export async function GET(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        const { viewer, errorResponse } = await requirePermission('platform.manage');
         if (errorResponse) return errorResponse;
 
         const { id } = await params;

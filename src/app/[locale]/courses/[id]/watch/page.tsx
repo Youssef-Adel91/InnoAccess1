@@ -26,6 +26,7 @@ interface VideoLesson {
     title: string;
     videoType: 'upload' | 'youtube'; // Source of the video
     youtubeUrl: string | null;       // Only for youtube type
+    youtubeVideoId?: string | null;  // Stored id, preferred by the player
     embedUrl: string | null;         // Bunny embed link (signed when token auth is on)
     duration: number;
     isFreePreview: boolean;
@@ -133,10 +134,11 @@ export default function CoursePlayerPage() {
                         <div>
                             {/* ── Video Player: YouTube or Bunny.net ── */}
                             <div className="aspect-video bg-black">
-                                {currentVideo.videoType === 'youtube' && currentVideo.youtubeUrl ? (
+                                {currentVideo.videoType === 'youtube' && (currentVideo.youtubeVideoId || currentVideo.youtubeUrl) ? (
                                     /* Accessible YouTube player with strict RBAC and deterrence */
                                     <div className="w-full h-full">
                                         <SecureYouTubePlayer
+                                            youtubeVideoId={currentVideo.youtubeVideoId}
                                             youtubeUrl={currentVideo.youtubeUrl}
                                         />
                                     </div>

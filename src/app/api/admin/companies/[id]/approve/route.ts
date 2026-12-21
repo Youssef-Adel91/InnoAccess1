@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { currentUser } from '@clerk/nextjs/server';
-import { requireRole } from '@/lib/viewer';
-import { ADMIN_ONLY } from '@/lib/roles';
+import { requirePermission } from '@/lib/viewer';
 import { connectDB } from '@/lib/db';
 import User from '@/models/User';
 import Notification, { NotificationType } from '@/models/Notification';
@@ -12,7 +11,7 @@ import Notification, { NotificationType } from '@/models/Notification';
  */
 export async function GET(request: NextRequest) {
     try {
-        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        const { viewer, errorResponse } = await requirePermission('platform.manage');
         if (errorResponse) return errorResponse;
 
         await connectDB();
@@ -53,7 +52,7 @@ export async function POST(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        const { viewer, errorResponse } = await requirePermission('platform.manage');
         if (errorResponse) return errorResponse;
 
         await connectDB();

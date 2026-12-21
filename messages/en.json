@@ -473,6 +473,7 @@
     },
     "JoinTrainer": {
         "title": "Become a Trainer",
+        "needsInfoTitle": "We need a bit more from you",
         "subtitle": "Fill out the application form below to join InnoAccess as a trainer. Your application will be reviewed by our admin team.",
         "loading": "Loading...",
         "uploading": "Uploading CV...",
@@ -769,6 +770,9 @@
         "pendingTrainer": "Trainer (pending approval)",
         "company": "Company",
         "volunteer": "Volunteer",
-        "admin": "Admin"
+        "admin": "Admin",
+        "contentAdmin": "Content admin",
+        "trainerAdmin": "Trainer admin",
+        "supportAdmin": "Support admin"
     }
 }

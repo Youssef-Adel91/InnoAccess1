@@ -2,6 +2,7 @@ import { currentUser } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
 import { redirect } from 'next/navigation';
 import { normalizeRole, authorize, roleHomePath, type Role } from '@/lib/roles';
+import { effectivePermissions, hasPermission, isAdminRole, type Permission } from '@/lib/permissions';
 
 /**
  * The signed-in viewer, as Clerk knows them.
@@ -13,8 +14,10 @@ import { normalizeRole, authorize, roleHomePath, type Role } from '@/lib/roles';
 export type Viewer = {
     userId: string;
     email: string | null;
-    /** Clerk role: student, trainer, pending_trainer, volunteer, company, admin. */
+    /** Clerk role: student, trainer, pending_trainer, volunteer, company, admin, or a narrower admin role. */
     role: Role | null;
+    /** Permissions that count: the role's set narrowed by publicMetadata.permissions (admin: all). */
+    permissions: Permission[];
 };
 
 export async function getViewer(): Promise<Viewer | null> {
@@ -28,7 +31,8 @@ export async function getViewer(): Promise<Viewer | null> {
         primary && primary.verification?.status === 'verified'
             ? primary.emailAddress.toLowerCase().trim()
             : null;
-    return { userId: user.id, email, role };
+    const permissions = effectivePermissions(role, user.publicMetadata?.permissions);
+    return { userId: user.id, email, role, permissions };
 }
 
 /**
@@ -136,3 +140,80 @@ export async function assertRole(
     return viewer;
 }
 
+
+// ── Permission guards ────────────────────────────────────────────────────────
+// One server-side check for every admin page, admin route and admin action. The client
+// may hide a link or a card for looks; it never decides access.
+
+type PermissionFailure = { status: 401 | 403; code: 'UNAUTHORIZED' | 'FORBIDDEN'; message: string };
+
+function permissionFailure(
+    viewer: Viewer | null,
+    required: Permission | readonly Permission[]
+): PermissionFailure | null {
+    if (!viewer) return { status: 401, code: 'UNAUTHORIZED', message: 'Authentication required' };
+    if (!hasPermission(viewer.permissions, required)) {
+        return { status: 403, code: 'FORBIDDEN', message: 'Forbidden' };
+    }
+    return null;
+}
+
+/** API route guard: 401 when signed out, 403 without every permission in `required`. */
+export async function requirePermission(
+    required: Permission | readonly Permission[]
+): Promise<
+    { viewer: Viewer; errorResponse: null } | { viewer: null; errorResponse: NextResponse }
+> {
+    const viewer = await getViewer();
+    const fail = permissionFailure(viewer, required);
+    if (fail || !viewer) {
+        const f = fail!;
+        return {
+            viewer: null,
+            errorResponse: NextResponse.json(
+                { success: false, error: { message: f.message, code: f.code } },
+                { status: f.status }
+            ),
+        };
+    }
+    return { viewer, errorResponse: null };
+}
+
+/**
+ * Page guard for the admin area. Signed out: login. No role: onboarding. A role outside the
+ * admin area: that role's home. An admin-area role without the permission gets
+ * { allowed: false }, so the page renders a "no permission" notice and loads no data.
+ */
+export async function checkPagePermission(
+    required: Permission | readonly Permission[],
+    locale: string
+): Promise<{ viewer: Viewer; allowed: boolean }> {
+    const viewer = await getViewer();
+    if (!viewer) redirect(`/${locale}/auth/login`);
+    if (!viewer.role) redirect(`/${locale}/onboarding`);
+    if (!isAdminRole(viewer.role)) redirect(roleHomePath(viewer.role, locale));
+    return { viewer, allowed: hasPermission(viewer.permissions, required) };
+}
+
+/** Like checkPagePermission, but sends a viewer without the permission to /admin. */
+export async function requirePagePermission(
+    required: Permission | readonly Permission[],
+    locale: string
+): Promise<Viewer> {
+    const { viewer, allowed } = await checkPagePermission(required, locale);
+    if (!allowed) redirect(`/${locale}/admin`);
+    return viewer;
+}
+
+/** Server Action guard: returns the viewer or throws ("Unauthorized" / `forbiddenMessage`). */
+export async function assertPermission(
+    required: Permission | readonly Permission[],
+    forbiddenMessage = 'Forbidden'
+): Promise<Viewer> {
+    const viewer = await getViewer();
+    const fail = permissionFailure(viewer, required);
+    if (fail || !viewer) {
+        throw new Error(fail?.status === 403 ? forbiddenMessage : 'Unauthorized');
+    }
+    return viewer;
+}

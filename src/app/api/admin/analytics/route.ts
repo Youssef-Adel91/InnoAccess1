@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireRole } from '@/lib/viewer';
-import { ADMIN_ONLY } from '@/lib/roles';
+import { requirePermission } from '@/lib/viewer';
 import { connectDB } from '@/lib/db';
 import User from '@/models/User';
 import Enrollment from '@/models/Enrollment';
@@ -24,7 +23,7 @@ export const revalidate = 3600; // 1-hour ISR cache
 
 export async function GET() {
     try {
-        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        const { viewer, errorResponse } = await requirePermission('platform.manage');
         if (errorResponse) return errorResponse;
 
         await connectDB();

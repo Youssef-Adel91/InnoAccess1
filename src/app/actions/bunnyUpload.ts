@@ -1,7 +1,8 @@
 'use server';
 
 import { assertRole } from '@/lib/viewer';
-import { ADMIN_ONLY, TRAINER_ROLES } from '@/lib/roles';
+import { TRAINER_ROLES } from '@/lib/roles';
+import { recordTransition } from '@/lib/audit';
 import crypto from 'crypto';
 import { VideoStatus, VideoType } from '@/models/Course';
 import { Types } from 'mongoose';
@@ -124,8 +125,8 @@ export async function saveLessonVideo(data: {
             throw new Error('You can only add videos to your own courses');
         }
 
-        // Auto-approve if uploader is admin, otherwise set to pending
-        const status: VideoStatus = role === 'admin' ? VideoStatus.APPROVED : VideoStatus.PENDING;
+        // A full admin's own upload is published at once; a trainer's waits for review (path A).
+        const status: VideoStatus = role === 'admin' ? VideoStatus.PUBLISHED : VideoStatus.SUBMITTED;
 
         // Generate CDN URL
         const cdnHostname = process.env.BUNNY_CDN_HOSTNAME!;
@@ -134,17 +135,35 @@ export async function saveLessonVideo(data: {
         // Add video to module — videoType must be UPLOAD for Bunny-hosted videos
         const newVideo = {
             ...videoData,
+            _id: new Types.ObjectId(),
             videoType: VideoType.UPLOAD,
             url: cdnUrl,
             status,
             uploadedBy: userId,
             uploadedAt: new Date(),
             isFreePreview: videoData.isFreePreview || false,
+            submissionPath: 'platform' as const,
+            storage: 'bunny' as const,
+            statusChangedAt: new Date(),
+            statusChangedBy: userId,
+            ...(status === VideoStatus.PUBLISHED ? { publishedAt: new Date(), reviewedBy: userId } : {}),
         };
 
+        if (!course.modules[moduleIndex]) {
+            throw new Error('Module not found');
+        }
         course.modules[moduleIndex].videos.push(newVideo);
 
         await course.save();
+        await recordTransition({
+            entityType: 'lesson',
+            entityId: String(newVideo._id),
+            courseId: String(course._id),
+            actor: viewer,
+            from: null,
+            to: status,
+            meta: { path: 'platform' },
+        });
 
         console.log(`✅ Video saved with status: ${status}`);
 
@@ -170,65 +189,4 @@ export async function saveLessonVideo(data: {
     }
 }
 
-/**
- * Update video approval status (admin only)
- */
-export async function updateVideoStatus(data: {
-    courseId: string;
-    moduleIndex: number;
-    videoIndex: number;
-    status: 'approved' | 'rejected';
-    rejectionReason?: string;
-}) {
-    try {
-        const viewer = await assertRole(ADMIN_ONLY, 'Unauthorized - admin access required');
-        const role = viewer.role;
-
-        const { connectDB } = await import('@/lib/db');
-        const Course = (await import('@/models/Course')).default;
-
-        await connectDB();
-
-        const { courseId, moduleIndex, videoIndex, status, rejectionReason } = data;
-
-        const course = await Course.findById(courseId);
-
-        if (!course) {
-            throw new Error('Course not found');
-        }
-
-        const video = course.modules[moduleIndex]?.videos[videoIndex];
-
-        if (!video) {
-            throw new Error('Video not found');
-        }
-
-        // Update status
-        video.status = status === 'approved' ? VideoStatus.APPROVED : VideoStatus.REJECTED;
-
-        if (status === 'rejected' && rejectionReason) {
-            video.rejectionReason = rejectionReason;
-        }
-
-        await course.save();
-
-        console.log(`✅ Video ${status}:`, video.title);
-
-        return {
-            success: true,
-            data: {
-                video,
-                status,
-            },
-        };
-    } catch (error: any) {
-        console.error('❌ Update video status error:', error);
-        return {
-            success: false,
-            error: {
-                message: error.message || 'Failed to update video status',
-                code: 'UPDATE_STATUS_ERROR',
-            },
-        };
-    }
-}
+// Lesson review moves (start review, publish, request edit) live in actions/lessonPipeline.ts.

@@ -1,3 +1,5 @@
+import { checkPagePermission } from '@/lib/viewer';
+import { NoPermission } from '@/components/admin/NoPermission';
 import { getTranslations } from 'next-intl/server';
 import { connectDB } from '@/lib/db';
 import Course from '@/models/Course';
@@ -12,6 +14,9 @@ import { Types } from 'mongoose';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminCourseAnalyticsPage({ params }: { params: { id: string, locale: string } }) {
+    // Layouts don't stop a page from rendering, so the page checks too (a trainer admin lands here).
+    const { allowed } = await checkPagePermission('courses.read', (await params).locale);
+    if (!allowed) return <NoPermission />;
     const t = await getTranslations('AdminCourseDetails');
     const user = await currentUser();
 

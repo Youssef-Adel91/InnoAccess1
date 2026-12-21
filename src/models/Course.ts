@@ -2,6 +2,7 @@ import mongoose, { Schema, Model, Document, Types } from 'mongoose';
 import { CourseType, ILiveSession } from '@/types/course';
 import { UserRole } from '@/models/User';
 import { sanitizeHtml } from '@/lib/sanitize-html';
+import { isLessonPublished, readLessonStatus } from '@/lib/lessonStatus';
 
 export enum CourseStatus {
     DRAFT = 'DRAFT',
@@ -31,6 +32,14 @@ export enum VideoType {
  * Video Status Enum
  */
 export enum VideoStatus {
+    SUBMITTED = 'submitted',
+    IN_REVIEW = 'in_review',
+    NEEDS_EDIT = 'needs_edit',
+    UPLOADED = 'uploaded',
+    AWAITING_TRAINER_LINK = 'awaiting_trainer_link',
+    PUBLISHED = 'published',
+    // Legacy values, still read correctly (see lib/lessonStatus readLessonStatus):
+    // pending = submitted, approved = published, rejected = needs_edit.
     PENDING = 'pending',
     APPROVED = 'approved',
     REJECTED = 'rejected',
@@ -53,6 +62,18 @@ export interface IVideo {
     uploadedBy: string;  // Trainer who uploaded
     uploadedAt: Date;
     isFreePreview: boolean;      // Can non-enrolled students watch this? (for paid courses)
+
+    // ── Free-course video pipeline ────────────────────────────────────────────
+    submissionPath?: 'platform' | 'youtube'; // platform: trainer's own video; youtube: Inno Access uploads it
+    driveLink?: string;                      // path B: raw video on Google Drive
+    editedVideoUrl?: string;                 // path B: the edited file the admin worked from (optional)
+    youtubeVideoId?: string;                 // validated 11-char id; the player only ever uses this
+    storage?: 'bunny' | 'youtube_unlisted';  // where the video lives, so it can move to Bunny later
+    uploadedByAccount?: 'channel_owner' | 'channel_manager'; // which Inno Access account uploaded it
+    statusChangedAt?: Date;
+    statusChangedBy?: string;
+    reviewedBy?: string;
+    publishedAt?: Date;
 }
 
 /**
@@ -139,7 +160,7 @@ const VideoSchema = new Schema<IVideo>({
     status: {
         type: String,
         enum: Object.values(VideoStatus),
-        default: VideoStatus.PENDING,
+        default: VideoStatus.SUBMITTED,
     },
     rejectionReason: {
         type: String,
@@ -157,6 +178,16 @@ const VideoSchema = new Schema<IVideo>({
         type: Boolean,
         default: false,
     },
+    submissionPath: { type: String, enum: ['platform', 'youtube'] },
+    driveLink: { type: String, maxlength: 2048 },
+    editedVideoUrl: { type: String, maxlength: 2048 },
+    youtubeVideoId: { type: String, match: /^[A-Za-z0-9_-]{11}$/ },
+    storage: { type: String, enum: ['bunny', 'youtube_unlisted'] },
+    uploadedByAccount: { type: String, enum: ['channel_owner', 'channel_manager'] },
+    statusChangedAt: Date,
+    statusChangedBy: String,
+    reviewedBy: String,
+    publishedAt: Date,
 });
 
 /**
@@ -371,10 +402,10 @@ export function getPublishBlocker(
     }
     const lessons = (course.modules || []).flatMap((m) => m.videos || []);
     const ok = lessons.filter((v) =>
-        opts.requireApproved ? v.status === VideoStatus.APPROVED : v.status !== VideoStatus.REJECTED
+        opts.requireApproved ? isLessonPublished(v) : readLessonStatus(v.status) !== 'needs_edit'
     );
     if (ok.length > 0) return null;
     return opts.requireApproved
-        ? 'This course has no approved lessons. Approve at least one lesson video first.'
+        ? 'This course has no published lessons. Publish at least one lesson first.'
         : 'Add at least one lesson before submitting the course for approval.';
 }

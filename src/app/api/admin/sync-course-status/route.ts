@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireRole } from '@/lib/viewer';
-import { ADMIN_ONLY } from '@/lib/roles';
+import { requirePermission } from '@/lib/viewer';
 import { connectDB } from '@/lib/db';
 import mongoose from 'mongoose';
 
@@ -21,7 +20,7 @@ import mongoose from 'mongoose';
  */
 export async function POST(request: Request) {
     try {
-        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        const { viewer, errorResponse } = await requirePermission('platform.manage');
         if (errorResponse) return errorResponse;
 
         await connectDB();

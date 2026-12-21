@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireRole } from '@/lib/viewer';
-import { ADMIN_ONLY } from '@/lib/roles';
+import { requirePermission } from '@/lib/viewer';
+import { hasPermission } from '@/lib/permissions';
 import { connectDB } from '@/lib/db';
 import Course, { CourseStatus } from '@/models/Course';
 import { Types } from 'mongoose';
@@ -18,7 +18,7 @@ export async function POST(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const { viewer, errorResponse } = await requireRole(ADMIN_ONLY);
+        const { viewer, errorResponse } = await requirePermission('courses.review');
         if (errorResponse) return errorResponse;
 
         const { id } = await params;
@@ -34,6 +34,11 @@ export async function POST(
         const course = await Course.findById(id);
         if (!course) {
             return NextResponse.json({ error: 'Course not found' }, { status: 404 });
+        }
+
+        // Paid courses carry a payment contract: full admins only.
+        if (!course.isFree && !hasPermission(viewer.permissions, 'courses.review_paid')) {
+            return NextResponse.json({ error: 'Only a full admin can review paid courses' }, { status: 403 });
         }
 
         if (course.status !== CourseStatus.PENDING_APPROVAL) {

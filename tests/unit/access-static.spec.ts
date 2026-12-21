@@ -10,7 +10,7 @@ import path from 'node:path';
 const API = path.resolve(__dirname, '../../src/app/api');
 const SRC = path.resolve(__dirname, '../../src');
 
-const ROLE_GUARD = /\b(requireRole|requireRoleWithMongoUser|getViewerWithRole|assertRole)\(/;
+const ROLE_GUARD = /\b(requireRole|requireRoleWithMongoUser|getViewerWithRole|assertRole|requirePermission)\(/;
 const SIGNED_IN_GUARD = /\brequireViewer\(/;
 const LEGACY = /\blegacyRouteGone\(/;
 const MARKER = /\/\/\s*access:\s*(public|webhook|cron|self)\b/;
